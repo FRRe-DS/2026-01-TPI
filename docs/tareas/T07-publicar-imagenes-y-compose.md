@@ -26,9 +26,9 @@ Es como pasar de darle a alguien la receta a darle el plato listo en un táper.
 
 ## Pasos
 
-1. Un solo archivo, `docker-compose.yml` en la raíz, con todos los servicios: `postgres` y `keycloak` (tomalos de `keycloak/docker-compose.yml`), `mongodb`, `api`, `front` y `m6-simulado`.
+1. Un solo archivo, `docker-compose.yml` en la raíz, con todos los servicios: `postgres` y `keycloak` (tomalos de `keycloak/docker-compose.yml`), `mongodb`, `api`, `front` y M6 (`m6-viajes` y `postgres-m6`, copiados de `m2-clientes/docker-compose.yml`).
    - La API se construye con `build: ./m2-clientes`, o usa la imagen publicada `ghcr.io/frre-ds/2026-01-tpi-api:desarrollo-m2`.
-   - La API se conecta a `mongodb://mongodb:27017`, a Keycloak por `http://keycloak:8080/...` y a `M6_URL=http://m6-simulado:3000`.
+   - La API se conecta a `mongodb://mongodb:27017`, a Keycloak por `http://keycloak:8080/...` y a `M6_URL=http://m6-viajes:3006` (el M6 real del Grupo 12; el simulado de `mocks/m6` ya no se usa por defecto).
    - El front se publica en el puerto `5173`, como hoy, para que Keycloak acepte la redirección.
    - Las variables sensibles se leen del `keycloak/.env` existente (`env_file`). Nada de contraseñas nuevas escritas en el compose.
    - `depends_on` con `condition: service_healthy` para que todo arranque en orden.

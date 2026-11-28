@@ -97,18 +97,20 @@ El servicio sigue la metodología **12-Factor App** (RNF-06). En la práctica si
 - [x] `GET /health` sin token y `X-Request-Id` en todas las respuestas (RNF-14)
 - [x] Configuración por variables de entorno (`.env`): MongoDB, Keycloak y CORS (RNF-06)
 - [x] Imágenes Docker de la API y del front (`Dockerfile` en `m2-clientes/` y en `frontend/`): sin root, con healthcheck y etiquetas OCI. La API se puede levantar junto a MongoDB con `docker compose --profile api up -d` (RNF-04)
-- [x] Imagen de la API publicada en GitHub Packages en cada push a `desarrollo-m2` o `main`: `ghcr.io/frre-ds/2026-01-tpi-api` (workflow `publicar.yml`, PR #20, de Joaquín Bregant, de la materia DevOps) (RNF-04, RNF-17)
+- [x] Imágenes de la API y del front publicadas en GitHub Packages cuando el CI pasa en un push a `desarrollo-m2` o `main`: `ghcr.io/frre-ds/2026-01-tpi-api` y `ghcr.io/frre-ds/2026-01-tpi-front` (workflow `publicar.yml`, PR #20, #23 y #36, de Joaquín Bregant, de la materia DevOps) (RNF-04, RNF-17)
 - [x] Integración continua con GitHub Actions: pruebas de la API y build del front en cada push y en cada PR (RNF-17)
-- [x] Pruebas automáticas (RNF-07), 339 casos (y 1 más que se activa con el historial): de API, que verifican cada respuesta contra el contrato, y unitarias de la lógica propia (roles, scopes, paginación, fechas, modelos, vigencia de los bloqueos)
+- [x] Pruebas automáticas (RNF-07), 385 casos: de API, que verifican cada respuesta contra el contrato, y unitarias de la lógica propia (roles, scopes, paginación, fechas, modelos, vigencia de los bloqueos)
 - [x] Scopes del contrato acordados con el Grupo 17 (FRRe-DS/2026-TPI#18): cada operación pide rol y scope juntos, configurable con `EXIGIR_SCOPES` (apagado mientras los Keycloak no emitan los scopes); audiencia opcional (`JWT_AUDIENCE`); `503` si M1 no responde (RNF-12)
 - [x] **Etapa 2 del contrato:** direcciones frecuentes (listado paginado con filtro por tipo, alta, consulta, modificación y baja) y preferencias de vehículo, comunicación y accesibilidad (RF-2.2, RF-2.3)
 - [x] Front en React + Mantine con login de Keycloak para crear y editar el perfil, las direcciones y las preferencias
 - [x] **Etapa 3 del contrato:** estado de cuenta (para el cliente, el operador y los módulos con rol `SERVICIO`, como M5 y M9) y bloqueos administrativos: el operador los registra, con fecha de fin opcional, y los levanta; nunca se borran (RF-2.6). El front avisa al cliente si su cuenta está bloqueada
-- [x] **Etapa 4, calificaciones (T03):** el cliente califica de 1 a 5 al conductor de un viaje terminado, una sola vez por viaje (lo garantiza un índice único en MongoDB); el conductor y el estado del viaje salen de M6 (RF-2.5). El conector a M6 todavía es provisorio: responde `503` hasta que se complete T02
+- [x] **Etapa 4, calificaciones (T03):** el cliente califica de 1 a 5 al conductor de un viaje terminado, una sola vez por viaje (lo garantiza un índice único en MongoDB); el conductor y el estado del viaje salen de M6 (RF-2.5)
+- [x] **Etapa 4, historial de viajes (T02):** el cliente ve sus viajes, pedidos a M6, con el tipo de vehículo, el estado y si ya los calificó (RF-2.4). Conector a M6 con timeout de 2 s, un reintento y `503` con `Retry-After` si M6 no responde o rechaza el pedido. Acepta el tipo de vehículo del contrato de la cátedra (`CAR`/`MOTORCYCLE`) y el que usan los M6 reales (`AUTO`/`MOTO`)
+- [x] Integración con el M6 real: la imagen del Grupo 12 (`ghcr.io/frre-ds/m6-viajes-g12`), la misma del despliegue, se levanta con MongoDB y valida nuestros tokens de Keycloak. Probado de punta a punta: historial y calificaciones (ver paso 9). El M6 simulado de `mocks/m6` (T01) queda como opción
+- [x] Panel del operador en el front: buscar un cliente, ver su estado de cuenta, bloquearlo y levantar bloqueos (T05)
 
 **Pendiente**
 
-- [ ] Etapa 4: historial de viajes desde M6 y el conector real a M6 (RF-2.4, tarea T02)
 - [ ] Etapa 5: idempotencia real de los `POST` con `Idempotency-Key` (RNF-09)
 - [ ] Compose único para levantar todo con un comando (tarea T07) y, cuando esté, el realm común de Keycloak (RNF-04)
 - [ ] Caché del estado de cuenta con Redis y, si el consorcio acuerda eventos, RabbitMQ (TP2)
@@ -138,7 +140,7 @@ flowchart LR
 
 Con el instalador nuevo de python.org se puede agregar la 3.13 con `py install 3.13`.
 
-### 2. Levantar Keycloak y MongoDB
+### 2. Levantar Keycloak, MongoDB y M6
 
 Abrir Docker Desktop y esperar a que diga **Engine running**. Después, en PowerShell:
 
@@ -149,8 +151,11 @@ docker compose up -d
 cd ..\m2-clientes
 docker compose up -d
 
-docker ps        # tienen que aparecer keycloak, postgres y mongo
+docker ps        # tienen que aparecer keycloak, postgres, mongodb, m6-viajes y postgres-m6
 ```
+
+- En `m2-clientes` se levantan MongoDB y M6 (Viajes): la imagen real del Grupo 12, con su propia base PostgreSQL, en http://localhost:3006. La primera vez tarda porque descarga las imágenes.
+- Keycloak tiene que estar en el puerto 8080: M6 valida los tokens contra él. Si otro programa usa ese puerto, Keycloak arranca sin poder publicarlo.
 
 - `docker compose up -d` lee el `docker-compose.yml` de la carpeta, descarga las imágenes la primera vez y deja los contenedores corriendo en segundo plano (`-d`).
 - Keycloak tarda 30-60 segundos en arrancar. Se prueba en http://localhost:8080 (consola de administración: `admin` / `ds2026`).
@@ -257,7 +262,7 @@ Las mismas pruebas, más el build del front, corren solas en GitHub en cada push
 En vez de uvicorn y `npm run dev`, se pueden correr como contenedores (Keycloak tiene que estar levantado, paso 2):
 
 ```powershell
-# API + MongoDB (http://localhost:8000/docs). Si ya corre uvicorn, cortalo antes: usan el mismo puerto
+# API + MongoDB + M6 (http://localhost:8000/docs). Si ya corre uvicorn, cortalo antes: usan el mismo puerto
 cd C:\Proyectos\2026-01-TPI\m2-clientes
 docker compose --profile api up -d --build
 
@@ -267,9 +272,26 @@ docker build -t ghcr.io/frre-ds/m2-clientes-front:dev .
 docker run -d --name m2-front -p 5173:80 ghcr.io/frre-ds/m2-clientes-front:dev
 ```
 
-- La API toma la configuración del `environment` de `m2-clientes/docker-compose.yml` (MongoDB por su nombre de servicio y Keycloak por `host.docker.internal`), no del `.env`.
+- La API toma la configuración del `environment` de `m2-clientes/docker-compose.yml` (MongoDB y M6 por su nombre de servicio y Keycloak por `host.docker.internal`), no del `.env`.
 - El front lleva las URLs de la API y de Keycloak adentro del código compilado. Para otras, pasarlas al construir: `docker build --build-arg VITE_API_URL=http://... -t ... .` (las variables son las de `frontend/.env.example`).
 - `docker ps` muestra si cada contenedor está `healthy`. Para apagarlos: `docker compose --profile api down` en `m2-clientes` y `docker rm -f m2-front`.
+
+### 9. Viajes de prueba en M6
+
+M2 usa el M6 real del Grupo 12 (paso 2). Para que un cliente tenga viajes en el historial y pueda calificarlos:
+
+1. Crear un viaje para el cliente (su `clienteId` es el **ID** de `cliente-demo` en Keycloak → Users):
+
+   ```powershell
+   $cliente = "ID-DE-CLIENTE-DEMO"
+   Invoke-RestMethod -Method Post -Uri "http://localhost:3006/api/trips" -ContentType "application/json" -Body (@{ clientId = $cliente } | ConvertTo-Json)
+   ```
+
+2. Abrir http://localhost:3006/ (panel de demo del Grupo 12), tocar **Actualizar** y, en la fila del viaje, **Llegó**, **Validar QR e Iniciar** y **Finalizar Viaje**, en ese orden, hasta `COMPLETED`.
+3. En Swagger, `GET /api/v1/clientes/{clienteId}/viajes` lo muestra (con el token de operador del paso 6 o el del cliente). Para calificarlo hace falta el token del cliente: `POST /api/v1/clientes/{clienteId}/calificaciones` con `Idempotency-Key` y `{"viajeId": "...", "puntaje": 5}`.
+
+- El botón **Nuevo Viaje** del panel crea el viaje para un cliente al azar; por eso se crea con el comando del punto 1.
+- **M6 simulado (opcional):** para probar sin el M6 real, `mocks/m6` tiene un simulador con 6 viajes fijos que no valida el token. Con uvicorn: `docker compose --profile m6-simulado up -d` y `M6_URL=http://localhost:3000` en el `.env`. Con la API en Docker: `$env:M6_URL_DOCKER = "http://m6-simulado:3000"` antes de `docker compose --profile api --profile m6-simulado up -d --build`.
 
 ### Para apagar todo
 
@@ -309,6 +331,7 @@ Siguen el contrato común [`contratos/m2_clientes/openapi.yml`](contratos/m2_cli
 | `POST` | `/api/v1/clientes/{clienteId}/bloqueos` | `OPERADOR` | Bloquea al cliente (`motivo` y opcionalmente `hasta`). Exige `Idempotency-Key`. `422` si `hasta` ya pasó |
 | `GET` | `/api/v1/clientes/{clienteId}/bloqueos/{bloqueoId}` | `OPERADOR` | Trae un bloqueo |
 | `PATCH` | `/api/v1/clientes/{clienteId}/bloqueos/{bloqueoId}` | `OPERADOR` | Levanta el bloqueo (con `motivo`). `409` si ya no estaba vigente |
+| `GET` | `/api/v1/clientes/{clienteId}/viajes` | `CLIENTE` (los suyos), `OPERADOR` | Historial paginado de viajes, pedido a M6, con el campo `calificado`. `503` si M6 no responde |
 | `GET` | `/api/v1/clientes/{clienteId}/calificaciones` | `CLIENTE` (las suyas), `OPERADOR` | Lista paginada, más nuevas primero |
 | `POST` | `/api/v1/clientes/{clienteId}/calificaciones` | `CLIENTE` (el suyo) | Califica al conductor de un viaje (`viajeId`, `puntaje` de 1 a 5 y `comentario` opcional). Exige `Idempotency-Key`. Consulta a M6: `404` si el viaje no existe o no es suyo, `422` si no terminó, `409` si ya lo calificó, `503` si M6 no responde |
 | `GET` | `/api/v1/clientes/{clienteId}/calificaciones/{calificacionId}` | `CLIENTE` (la suya), `OPERADOR` | Trae una calificación |

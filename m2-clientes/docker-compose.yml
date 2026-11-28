@@ -1,6 +1,7 @@
-# MongoDB de M2 y, opcionalmente, la API en un contenedor.
-#   docker compose up -d                      → solo MongoDB (para correr la API con uvicorn, como siempre)
-#   docker compose --profile api up -d --build → MongoDB + la API en http://localhost:8000
+# MongoDB de M2, el M6 real (Grupo 12) y, opcionalmente, la API en un contenedor.
+#   docker compose up -d                       → MongoDB + M6 (para correr la API con uvicorn, como siempre)
+#   docker compose --profile api up -d --build → además, la API en http://localhost:8000
+#   docker compose --profile m6-simulado up -d → el M6 simulado de mocks/m6 (opcional, ver README)
 services:
   mongodb:
     image: mongo:7.0
@@ -14,6 +15,41 @@ services:
       timeout: 5s
       retries: 5
 
+  # --- M6 Viajes: la imagen real del Grupo 12, la misma que se usa en el despliegue ---
+  postgres-m6:
+    image: postgres:16.15
+    environment:
+      POSTGRES_USER: m6
+      POSTGRES_PASSWORD: m6-contrasena-de-desarrollo
+      POSTGRES_DB: m6
+    ports:
+      - "5433:5432"
+    volumes:
+      - m6_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U m6 -d m6"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  m6-viajes:
+    image: ghcr.io/frre-ds/m6-viajes-g12:sha-37db0f6
+    ports:
+      - "3006:3006"
+    environment:
+      PORT: "3006"
+      DATABASE_URL: postgresql://m6:m6-contrasena-de-desarrollo@postgres-m6:5432/m6?schema=public
+      # Atajos de demo del G12 (panel web en http://localhost:3006/ y "Bearer SYSTEM"): solo para usar en local
+      ENABLE_DEMO_AUTH: "true"
+      # El "iss" de nuestros tokens es localhost:8080; las claves se bajan desde el contenedor por host.docker.internal
+      AUTH_ISSUER: http://localhost:8080/realms/ds-2026-realm
+      AUTH_JWKS_URI: http://host.docker.internal:8080/realms/ds-2026-realm/protocol/openid-connect/certs
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres-m6:
+        condition: service_healthy
+
   api:
     profiles: ["api"]
     build: .
@@ -21,29 +57,29 @@ services:
     ports:
       - "8000:8000"
     environment:
-      # Dentro de Docker, "localhost" es el propio contenedor: MongoDB se llama por su nombre de servicio
+      # Dentro de Docker, "localhost" es el propio contenedor: MongoDB y M6 se llaman por su nombre de servicio
       MONGO_URL: mongodb://mongodb:27017
       MONGO_DB: m2_clientes_db
       # Keycloak corre en tu PC (publicado en el puerto 8080): desde el contenedor se llega por host.docker.internal
       JWKS_URL: http://host.docker.internal:8080/realms/ds-2026-realm/protocol/openid-connect/certs
       CORS_ORIGINS: http://localhost:5173
-      # M6 simulado: dentro de Docker se llama por su nombre de servicio
-      M6_URL: http://m6-simulado:3000
+      # M6 real del Grupo 12. Para usar el simulado: M6_URL_DOCKER=http://m6-simulado:3000 (ver README)
+      M6_URL: ${M6_URL_DOCKER:-http://m6-viajes:3006}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
       mongodb:
         condition: service_healthy
-      m6-simulado:
+      m6-viajes:
         condition: service_started
 
-
+  # M6 simulado (T01): ya no se usa por defecto; queda para probar sin el M6 real
   m6-simulado:
-    profiles: ["api"]
+    profiles: ["m6-simulado"]
     build: ../mocks/m6
     ports:
       - "3000:3000"
 
-
 volumes:
   m2_mongo_data:
+  m6_pg_data:
