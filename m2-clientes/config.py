@@ -13,7 +13,7 @@ MONGO_DB = os.getenv("MONGO_DB", "m2_clientes_db")
 # Cuánto espera M2 a la base antes de responder 503 (en milisegundos)
 MONGO_TIMEOUT_MS = int(os.getenv("MONGO_TIMEOUT_MS", "2000"))
 # Viajes(M6)
-M6_URL = os.getenv("M6_URL", "http://localhost:3000")
+M6_URL = os.getenv("M6_URL", "http://localhost:3006")
 M6_TIMEOUT_SEGUNDOS = int(os.getenv("M6_TIMEOUT_SEGUNDOS", "2"))
 
 # Identidad (M1). De acá se bajan las claves públicas para validar la firma del token.
