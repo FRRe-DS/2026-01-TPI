@@ -4,6 +4,8 @@
 
 > **¿Sos del equipo y recién empezás?** Seguí la [guía de primeros pasos](docs/primeros-pasos.md) y después buscá tu tarea en el [tablero](docs/tareas/README.md).
 
+**DevOps:** [Telemetría OpenTelemetry y Grafana Cloud](docs/telemetria.md): métricas, variables, arranque y pasos para reutilizar el dashboard del Grupo 17.
+
 **Trabajo Práctico Integrador 2026**  
 **Institución:** Universidad Tecnológica Nacional – Facultad Regional Resistencia (UTN FRRe)  
 **Cátedra:** Desarrollo de Software  

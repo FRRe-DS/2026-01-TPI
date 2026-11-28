@@ -2,6 +2,7 @@
 # Si existe un archivo .env en esta carpeta, se leen de ahí; si no, se usan los
 # valores por defecto, que sirven para correr todo en la computadora de cada uno.
 import os
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -48,3 +49,19 @@ MAX_BODY_BYTES = 1024 * 1024
 
 # Segundos que se sugieren en Retry-After cuando la base o M1 no responden
 RETRY_AFTER_SEGUNDOS = 5
+
+# Telemetría opcional (RNF-06, RNF-14, RNF-19). Las credenciales van en encabezados, nunca en la URL.
+OTEL_EXPORTER_OTLP_ENDPOINT = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "").strip()
+if OTEL_EXPORTER_OTLP_ENDPOINT:
+    try:
+        destino = urlsplit(OTEL_EXPORTER_OTLP_ENDPOINT)
+        valido = (destino.scheme in ("http", "https") and destino.hostname
+                  and not destino.username and not destino.password
+                  and not destino.query and not destino.fragment)
+        destino.port  # También valida el formato y rango del puerto.
+    except ValueError:
+        valido = False
+    if not valido:
+        raise ValueError("OTEL_EXPORTER_OTLP_ENDPOINT debe ser una URL HTTP(S) sin credenciales, query ni fragmento")
+OTEL_EXPORTER_OTLP_HEADERS = os.getenv("OTEL_EXPORTER_OTLP_HEADERS", "")
+OTEL_SERVICE_NAME = os.getenv("OTEL_SERVICE_NAME", "").strip() or "m2-clientes-grupo-1"

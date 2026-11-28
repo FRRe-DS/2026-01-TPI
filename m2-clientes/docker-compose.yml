@@ -29,6 +29,10 @@ services:
       CORS_ORIGINS: http://localhost:5173
       # M6 simulado: dentro de Docker se llama por su nombre de servicio
       M6_URL: http://m6-simulado:3000
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-m2-clientes-grupo-1}
+      OTEL_METRIC_EXPORT_INTERVAL: ${OTEL_METRIC_EXPORT_INTERVAL:-10000}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

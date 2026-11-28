@@ -4,6 +4,8 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 
 ## Estado actual
 
+- **Telemetría DevOps (28/11, `feature/telemetria-otel`):** OTLP/HTTP opcional; mismos tres contadores/`resultado` de spec 133 G17, solo rechazos 4xx del endpoint. FastAPI/PyMongo/HTTPX/urllib y RSS/CPU con filtrado. `OTEL_SERVICE_NAME=m2-clientes-grupo-1`; guía `docs/telemetria.md`. No cambia la idempotencia: cada bloqueo creado suma, repetir calificación da 409. 399 pruebas (383 previas + 16 nuevas), incluidos OTLP local, privacidad y destino 503. Sin cambios G17, commits ni push; falta verificar ingesta privada y MongoDB/Keycloak reales.
+- `.env` locales de backend/front creados por pedido del usuario, ignorados por Git. Endpoint/autorización OTLP reutilizados del `.env` de G17 con permiso explícito, sin registrar valores sensibles; G17 usa `m2-clientes-grupo17` y G1 `m2-clientes-grupo-1`. Identidad/Mongo/M6 del entorno local propio de G1; su mock M6 ya existía. La base `origin/desarrollo-m2` sigue el flujo explícito de AGENTS.md.
 - Contrato común de M2 acordado con el Grupo 17 (PR #16 de `FRRe-DS/2026-17-TPI`) y **publicado**: `FRRe-DS/2026-TPI#5` se fusionó en `main` de la cátedra el 21/10. Copia en `contratos/m2_clientes/openapi.yml`.
 - Ramas: todo se integra en `desarrollo-m2` y pasa a `main` con un PR; siempre merge commit. Al 9/11 las dos tienen los mismos archivos (PR #16). La rama por defecto sigue siendo `main` (Lucas no tiene permisos de admin y decidió no pedir el cambio): hay que revisar la base de cada PR; el aviso está en el tablero y en la guía de primeros pasos.
 - Etapas 1 (perfil, PR #2) y 2 (direcciones y preferencias, PR #3): probadas en real el 21 y el 22/10 (Keycloak, MongoDB, front y Swagger como OPERADOR).
@@ -25,10 +27,7 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 
 ## Aprendizajes y errores a evitar
 
-- Verificar contra la consigna textual (README de `FRRe-DS/2026-TPI`) antes de marcar algo como "falta":
-    - RF-2.1 no pide baja del perfil.
-    - RF-2.3 no pide confort.
-    - M5 recibe el tipo de vehículo en cada solicitud (RF-5.1).
+- Verificar la consigna textual: RF-2.1 no pide baja del perfil; RF-2.3 no pide confort; M5 recibe el tipo de vehículo en cada solicitud (RF-5.1).
 - Revisar las convenciones de la cátedra antes de pedir cambios: todos los contratos usan `title: DS 2026 API`.
 - El Keycloak de `keycloak/` es una adaptación hecha por Matías del TPI **2025** de la cátedra (`ds-2025-realm`, otro proyecto). No es el M1 de 2026.
 - El realm trae los roles `Cliente`, `Conductor` y `Operador`, pero el contrato exige `CLIENTE`, `OPERADOR` y `SERVICIO`: hay que crearlos a mano (README, paso 3b2).
@@ -55,7 +54,5 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 
 ## Próximos pasos
 
-1. **T02:** mergeada (PR #27, 25/11). Ya se puede hacer T04 (front del historial y calificaciones).
-2. **Calendario:** presentación del jueves 19/11. Coordinar con el equipo la integración de las tareas pendientes y el ensayo.
-3. Lucas (L1): mergear `feature/l1-scopes`; activar `EXIGIR_SCOPES`/`JWT_AUDIENCE` cuando haya un realm con scopes y `aud` (T06 o el del Grupo 17); si la cátedra cambia el PR #18 antes de mergearlo, volver a copiar el contrato. Después, idempotencia (etapa 5).
-4. Lucas (L2): revisar PR, mensajes al profe, al consorcio y recordatorio a sando; seguir el issue #7 y a M5 y M9.
+1. Completar T04 (historial/calificaciones del front), T06 y la idempotencia de etapa 5. T02 ya mergeada (#27).
+2. Lucas: scopes/audiencia cuando el realm los emita, mantener contrato compartido, revisar PR y coordinar con M5/M9. Validar telemetría con el stack real antes de integrar.

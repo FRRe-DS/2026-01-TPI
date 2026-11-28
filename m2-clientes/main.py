@@ -11,6 +11,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import config
+from telemetria import inicializar_telemetria, instrumentar_app
+
+detener_telemetria = inicializar_telemetria()
+
 import database
 import errores
 from middleware import controles_generales
@@ -28,8 +32,12 @@ from rutas import (
 
 @asynccontextmanager
 async def ciclo_de_vida(app: FastAPI):
-    database.asegurar_indices()
-    yield
+    try:
+        database.asegurar_indices()
+        yield
+    finally:
+        if detener_telemetria:
+            detener_telemetria()
 
 
 app = FastAPI(
@@ -61,3 +69,5 @@ for modulo in (
     historial,
 ):
     app.include_router(modulo.router)
+
+instrumentar_app(app)
