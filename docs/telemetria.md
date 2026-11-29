@@ -40,11 +40,10 @@ segundo plano; el lifespan vacía lotes al detener uvicorn. Inicio/cierre usan s
 Las tres métricas son comparables, con la salvedad de los reintentos: G1 cuenta cada
 creación real de bloqueo, incluso con clave repetida. No se implementa idempotencia aquí.
 
-La spec 133 revisada en `spec/133-telemetria` es más reciente que su implementación local:
-G17 cuenta cualquier `catch`, incluidos 5xx, como rechazo; cuenta respuestas idempotentes
-como éxitos y activa todas las auto-instrumentaciones sin el filtrado pedido por la spec.
-Inicia el SDK antes de `arranque.ts`, pero eso no demuestra por sí solo cobertura ESM.
-G1 conserva nombres/etiquetas y sigue la definición de la spec. G17 queda intacto.
+En la rama `impl/133-telemetria`, G17 cuenta como rechazo los errores de negocio 4xx,
+excluye los 5xx y no vuelve a contar una creación al devolver una respuesta idempotente.
+También limita las instrumentaciones y filtra los datos antes de exportarlos. Las pruebas
+de G17 verifican la exportación del proceso y la imagen; su validación final sigue pendiente.
 
 ## Variables
 
