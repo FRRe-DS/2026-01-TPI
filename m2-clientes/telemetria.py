@@ -85,7 +85,8 @@ def inicializar_telemetria():
             for k, v in (parte.split("=", 1) for parte in config.OTEL_EXPORTER_OTLP_HEADERS.split(",") if parte.strip())
         }
         if any(not re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", k)
-               or not v.isascii() or "\r" in v or "\n" in v for k, v in encabezados.items()):
+               or not v.isascii() or "\r" in v or "\n" in v or (v and v[0] in " \t")
+               for k, v in encabezados.items()):
             raise ValueError
     except ValueError:
         raise ValueError("OTEL_EXPORTER_OTLP_HEADERS debe contener encabezados nombre=valor válidos") from None

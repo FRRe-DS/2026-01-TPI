@@ -149,13 +149,16 @@ def test_sin_endpoint_no_inicia_exportadores():
     assert resultado.returncode == 0, resultado.stderr
 
 
-def test_encabezados_invalidos_no_exponen_credenciales():
+@pytest.mark.parametrize("encabezado", ["secreto-sin-nombre", "Authorization=%20Basic%20secreto-token",
+                                        "Authorization=%09Basic%20secreto-token"])
+def test_encabezados_invalidos_no_exponen_credenciales(encabezado):
     resultado = ejecutar("import telemetria; telemetria.inicializar_telemetria()",
                         OTEL_EXPORTER_OTLP_ENDPOINT="http://127.0.0.1:4318",
-                        OTEL_EXPORTER_OTLP_HEADERS="secreto-sin-nombre")
+                        OTEL_EXPORTER_OTLP_HEADERS=encabezado)
     assert resultado.returncode != 0
     assert "OTEL_EXPORTER_OTLP_HEADERS" in resultado.stderr
     assert "secreto-sin-nombre" not in resultado.stderr
+    assert "secreto-token" not in resultado.stderr
 
 
 @pytest.mark.parametrize("estado_destino", [200, 503])
