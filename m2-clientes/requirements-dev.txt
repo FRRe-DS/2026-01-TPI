@@ -1,7 +1,14 @@
 # Librerías para correr los tests (además de requirements.txt):
 #   pip install -r requirements.txt -r requirements-dev.txt
-#   python -m pytest
+#
+#   Unitarios + contrato:  python -m pytest --ignore=tests/e2e --cov
+#   E2E (en proceso):      python -m pytest tests/e2e
+#   E2E de sistema:        ver docker-compose.test.yml
+#
+# Nota: semgrep NO está acá porque requiere click~=8.4.2, que choca con click==8.5.0
+# de la API (FastAPI). Semgrep se instala en su propio job de CI en un entorno aparte.
 pytest==9.1.1
+pytest-cov==6.1.0
 httpx==0.28.1
 mongomock==4.3.0
 jsonschema==4.26.0
