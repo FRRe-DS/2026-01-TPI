@@ -1,14 +1,23 @@
-# Integración continua (RNF-17): en cada push y en cada PR corre las pruebas de la API
-# y verifica que el front compile. Si algo falla, GitHub lo marca en el commit y en el PR.
+# Integración continua (RNF-17 y TPI DevOps, requisito 3).
+# En cada push y en cada PR hacia main / desarrollo-m2 (la rama de integración del equipo):
+#
+#   build ──► unit-tests ──► e2e-tests
+#                 └────────► codacy-coverage
+#   front           (en paralelo)
+#   sast-semgrep    (en paralelo)
+#
+# Cada job deja su evidencia como artifact y en el resumen de la corrida (bitácora del TP).
+# publicar.yml depende de que este workflow se llame "CI" y termine en verde.
 name: CI
 
 on:
   push:
-    branches: [main, desarrollo-m2, "feature/**"]
+    branches: [main, desarrollo-m2]
   pull_request:
     branches: [main, desarrollo-m2]
+  workflow_dispatch:
 
-# Un push nuevo a la misma rama cancela la corrida anterior, que ya no sirve
+# Un push nuevo a la misma rama cancela la corrida anterior
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -16,9 +25,15 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  PYTHON_VERSION: "3.13"
+
 jobs:
-  api:
-    name: Pruebas de la API
+  # ─────────────────────────────────────────────────────────────────────────
+  # 1 · Build: dependencias instalables, código que compila y app que importa
+  # ─────────────────────────────────────────────────────────────────────────
+  build:
+    name: Build de la API
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -28,7 +43,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: |
             m2-clientes/requirements.txt
@@ -37,11 +52,168 @@ jobs:
       - name: Instalar dependencias
         run: pip install -r requirements.txt -r requirements-dev.txt
 
-      # No necesitan MongoDB ni Keycloak: usan una base en memoria y tokens de prueba,
-      # y validan cada respuesta contra contratos/m2_clientes/openapi.yml
-      - name: Correr las pruebas
-        run: python -m pytest -q
+      - name: Verificar dependencias consistentes
+        run: pip check
 
+      - name: Compilar el código
+        run: python -m compileall -q -x '(venv|tests)/' .
+
+      - name: Importar la aplicación (rutas, modelos y config cargan sin errores)
+        run: python -c "import main; print('App importada:', main.app.title)"
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 2 · Unitarios + pruebas de API/contrato (en proceso, sin MongoDB ni Keycloak)
+  #     Incluye tests/unit (DevOps) y tests/test_*.py (equipo de Desarrollo).
+  #     Quality gate de cobertura: falla por debajo del 90 %.
+  # ─────────────────────────────────────────────────────────────────────────
+  unit-tests:
+    name: Tests unitarios y de contrato
+    runs-on: ubuntu-latest
+    needs: build
+    defaults:
+      run:
+        working-directory: m2-clientes
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            m2-clientes/requirements.txt
+            m2-clientes/requirements-dev.txt
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Correr tests con cobertura
+        run: |
+          python -m pytest --ignore=tests/e2e \
+            --junitxml=test-results/unit.xml \
+            --cov --cov-report=xml --cov-report=html --cov-report=term-missing \
+            --cov-fail-under=90
+
+      - name: Resumen en la corrida
+        if: always()
+        run: |
+          python ../.github/scripts/resumen_junit.py "Tests unitarios y de contrato" test-results/unit.xml >> "$GITHUB_STEP_SUMMARY"
+          echo "### Cobertura" >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" || echo "Sin datos de cobertura." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar reportes (JUnit + cobertura)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reportes-unit
+          path: |
+            m2-clientes/test-results/
+            m2-clientes/coverage.xml
+            m2-clientes/htmlcov/
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 3 · E2E: entorno controlado con docker-compose.test.yml
+  #     API (misma imagen que se publica) + MongoDB real + M1 simulado (JWKS).
+  #     Siempre se baja el entorno y se guardan los logs de los contenedores.
+  # ─────────────────────────────────────────────────────────────────────────
+  e2e-tests:
+    name: Tests E2E (Docker Compose)
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    defaults:
+      run:
+        working-directory: m2-clientes
+    env:
+      COMPOSE: docker compose -f docker-compose.test.yml
+      E2E_BASE_URL: http://localhost:18000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            m2-clientes/requirements.txt
+            m2-clientes/requirements-dev.txt
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Generar claves descartables de M1 simulado
+        run: python tests/e2e/preparar_claves.py
+
+      - name: Levantar entorno E2E
+        run: $COMPOSE up -d --build --wait --wait-timeout 180
+
+      - name: Correr E2E (flujos en proceso + sistema por HTTP)
+        run: python -m pytest tests/e2e -v --junitxml=test-results/e2e.xml
+
+      - name: Capturar estado y logs de los contenedores
+        if: always()
+        run: |
+          mkdir -p test-results
+          $COMPOSE ps -a > test-results/compose-ps.txt 2>&1 || true
+          $COMPOSE logs --no-color --timestamps > test-results/compose-logs.txt 2>&1 || true
+
+      - name: Bajar entorno E2E
+        if: always()
+        run: $COMPOSE down -v --remove-orphans
+
+      - name: Resumen en la corrida
+        if: always()
+        run: python ../.github/scripts/resumen_junit.py "Tests E2E" test-results/e2e.xml >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar evidencia E2E (JUnit + logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reportes-e2e
+          path: m2-clientes/test-results/
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 4 · Codacy: sube la cobertura (el análisis estático lo hace Codacy solo, con .codacy.yml)
+  #     Si el secreto no está configurado (o el PR viene de un fork), se saltea sin romper el CI.
+  # ─────────────────────────────────────────────────────────────────────────
+  codacy-coverage:
+    name: Cobertura a Codacy
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    env:
+      CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
+      # En un PR, GITHUB_SHA es el merge commit temporal: Codacy necesita el commit real del PR
+      COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Avisar si falta el secreto
+        if: env.CODACY_PROJECT_TOKEN == ''
+        run: echo "::notice title=Codacy::CODACY_PROJECT_TOKEN no está disponible; no se sube la cobertura."
+
+      - uses: actions/checkout@v4
+        if: env.CODACY_PROJECT_TOKEN != ''
+
+      - uses: actions/download-artifact@v4
+        if: env.CODACY_PROJECT_TOKEN != ''
+        with:
+          name: reportes-unit
+          path: reportes
+
+      - name: Ajustar rutas al repositorio
+        if: env.CODACY_PROJECT_TOKEN != ''
+        # coverage.py escribe rutas relativas a m2-clientes/; Codacy las espera desde la raíz del repo
+        run: sed -E 's#filename="#filename="m2-clientes/#g' reportes/coverage.xml > coverage-codacy.xml
+
+      - name: Subir cobertura (codacy-coverage-reporter)
+        if: env.CODACY_PROJECT_TOKEN != ''
+        uses: codacy/codacy-coverage-reporter-action@v1
+        with:
+          project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
+          coverage-reports: coverage-codacy.xml
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 5 · Build del frontend (React + Vite)
+  # ─────────────────────────────────────────────────────────────────────────
   front:
     name: Build del front
     runs-on: ubuntu-latest
@@ -62,3 +234,38 @@ jobs:
 
       - name: Compilar
         run: npm run build
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 6 · SAST con Semgrep (gate propio en el pipeline, independiente de Codacy)
+  #     Falla con hallazgos de severidad ERROR; el SARIF queda como artifact.
+  #     Falsos positivos: comentar con  # nosemgrep: <rule-id>  y justificar en el PR.
+  # ─────────────────────────────────────────────────────────────────────────
+  sast-semgrep:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Instalar Semgrep
+        run: pip install semgrep
+
+      - name: Escanear código Python (p/python + p/secrets)
+        run: |
+          semgrep scan \
+            --config p/python \
+            --config p/secrets \
+            --error \
+            --sarif-output=semgrep.sarif \
+            m2-clientes/
+
+      - name: Guardar reporte SARIF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-sarif
+          path: semgrep.sarif
+          retention-days: 30
