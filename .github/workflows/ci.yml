@@ -206,7 +206,10 @@ jobs:
 
       - name: Subir cobertura (codacy-coverage-reporter)
         if: env.CODACY_PROJECT_TOKEN != ''
-        run: bash <(curl -Ls https://coverage.codacy.com/get.sh) report -r coverage-codacy.xml --commit-uuid "$COMMIT_SHA"
+        uses: codacy/codacy-coverage-reporter-action@v1
+        with:
+          project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
+          coverage-reports: coverage-codacy.xml
 
   # ─────────────────────────────────────────────────────────────────────────
   # 5 · Build del frontend (React + Vite)
