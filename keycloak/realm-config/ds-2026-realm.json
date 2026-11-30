@@ -4,6 +4,9 @@
   "registrationAllowed": true,
   "registrationEmailAsUsername": false,
   "accessTokenLifespan": 3600,
+  "defaultRoles": [
+    "CLIENTE"
+  ],
   "defaultDefaultClientScopes": [
     "clientes:read",
     "clientes:write",
@@ -56,6 +59,20 @@
           "consentRequired": false,
           "config": {
             "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm-access-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
             "jsonType.label": "String",
             "multivalued": "true",
             "userinfo.token.claim": "true",

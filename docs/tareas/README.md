@@ -15,7 +15,7 @@ Este es el **tablero** de lo que falta de M2 y quién lo hace. Cada tarea tiene 
 | [T03](T03-calificaciones.md) | Calificar al conductor después de un viaje (RF-2.5) | Media | T02 (función `obtener_viaje`) | Julián | Mergeado | #19 |
 | [T04](T04-front-historial-y-calificaciones.md) | Front: historial de viajes y botón "Calificar" | Media | T02 y T03 | _a definir_ | Pendiente | |
 | [T05](T05-front-panel-operador.md) | Front: panel del operador (ver un cliente, bloquear y levantar) | Fácil-media | T06 (usuario operador) | Valentina | Mergeado | #32 |
-| [T06](T06-keycloak-usuarios-y-roles.md) | Keycloak listo para usar: roles, usuarios de prueba y cliente del front | Fácil | — | _a definir_ | Pendiente | |
+| [T06](T06-keycloak-usuarios-y-roles.md) | Keycloak listo para usar: roles, usuarios de prueba y cliente del front | Fácil | — | david | En curso | |
 | [T07](T07-publicar-imagenes-y-compose.md) | Levantar todo con un comando (la publicación de la imagen de la API ya la hizo Joaquín, de DevOps, en el #20 y #23) | Media | T01 | _a definir_ | Pendiente | |
 | [T08](T08-datos-demo-y-presentacion.md) | Datos de demo, diagramas y armado de la presentación | Fácil | Todas (para la presentación) | _a definir_ | Pendiente | |
 | [L1](L1-scopes-e-idempotencia.md) | Scopes y audiencia (con el Grupo 17) e idempotencia (etapa 5) | Difícil | — | Lucas | En curso (scopes listos; falta idempotencia) | |
