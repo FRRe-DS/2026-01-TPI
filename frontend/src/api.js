@@ -115,3 +115,22 @@ export const crearBloqueo = (clienteId, bloqueo) =>
 // PATCH: levanta un bloqueo vigente indicando el motivo
 export const levantarBloqueo = (clienteId, bloqueoId, motivo) =>
   pedir('PATCH', `/api/v1/clientes/${clienteId}/bloqueos/${bloqueoId}`, { motivo })
+
+// ---------------------------------------------------------- Historial y calificaciones (RF-2.4 y RF-2.5)
+
+// Listado paginado de viajes (armado desde M6): { items, page, size, totalElementos, totalPaginas }
+export const listarViajes = (clienteId, { page = 0, size = 5 } = {}) => {
+  const params = new URLSearchParams({ page, size })
+  return pedir('GET', `/api/v1/clientes/${clienteId}/viajes?${params}`)
+}
+
+// POST: califica al conductor de un viaje COMPLETED (el conductorId lo resuelve M2 desde M6)
+export const calificarConductor = (clienteId, calificacion) =>
+  pedir('POST', `/api/v1/clientes/${clienteId}/calificaciones`, calificacion,
+    { 'Idempotency-Key': crypto.randomUUID() })
+
+// Listado paginado de calificaciones hechas por el cliente
+export const listarCalificaciones = (clienteId, { page = 0, size = 5 } = {}) => {
+  const params = new URLSearchParams({ page, size })
+  return pedir('GET', `/api/v1/clientes/${clienteId}/calificaciones?${params}`)
+}
