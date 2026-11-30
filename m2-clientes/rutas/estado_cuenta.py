@@ -8,11 +8,13 @@ from models import EstadoCliente, EstadoCuenta
 from rutas.bloqueos import a_bloqueo, bloqueos_vigentes
 from rutas.comunes import a_json, ahora, buscar_perfil_o_404
 from security import CLIENTE, LEER_ESTADO, OPERADOR, SERVICIO, Usuario, requiere_roles, verificar_dueno
+from telemetria import consultas_estado_cuenta, medir_operacion
 
 router = APIRouter(prefix="/api/v1/clientes/{clienteId}/estado-cuenta", tags=["Estado de cuenta"])
 
 
 @router.get("", operation_id="obtenerEstadoCuenta")
+@medir_operacion(consultas_estado_cuenta, "exitosa", "rechazada")
 def obtener_estado_cuenta(clienteId: UUID,
                           usuario: Usuario = Depends(requiere_roles(CLIENTE, OPERADOR, SERVICIO, scope=LEER_ESTADO))):
     cliente_id = str(clienteId)

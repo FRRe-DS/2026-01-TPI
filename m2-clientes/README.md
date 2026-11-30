@@ -29,6 +29,9 @@ python -m pytest
 
 ## Configuración
 
+La exportación opcional de métricas y trazas OTLP se explica en la
+[guía de telemetría](../docs/telemetria.md), con variables de Grafana Cloud y pasos de prueba.
+
 Se lee de variables de entorno o de un archivo `.env` en esta carpeta (RNF-06). Los valores por defecto
 sirven para correr todo en la computadora de cada uno; para cambiarlos, copiar `.env.example` como `.env`.
 
