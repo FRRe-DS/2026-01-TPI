@@ -4,6 +4,8 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 
 ## Estado actual
 
+- Despliegue Azure: normalizar a minúsculas los nombres de imagen de API y front; GHCR publica así, pero `github.repository` conserva mayúsculas. Falta validar el despliegue real.
+
 - **Telemetría DevOps (28/11, `feature/telemetria-otel`):** OTLP/HTTP opcional; mismos tres contadores/`resultado` de spec 133 G17, solo rechazos 4xx del endpoint. FastAPI/PyMongo/HTTPX/urllib y RSS/CPU con filtrado. `OTEL_SERVICE_NAME=m2-clientes-grupo-1`; guía `docs/telemetria.md`. No cambia la idempotencia: cada bloqueo creado suma, repetir calificación da 409. 399 pruebas (383 previas + 16 nuevas), incluidos OTLP local, privacidad y destino 503. Rama pusheada; falta verificar ingesta privada y MongoDB/Keycloak reales.
 - `.env` locales de backend/front creados por pedido del usuario, ignorados por Git. Endpoint/autorización OTLP reutilizados del `.env` de G17 con permiso explícito, sin registrar valores sensibles; G17 usa `m2-clientes-grupo17` y G1 `m2-clientes-grupo-1`. Identidad/Mongo/M6 del entorno local propio de G1; su mock M6 ya existía. La base `origin/desarrollo-m2` sigue el flujo explícito de AGENTS.md.
 - Contrato común de M2 acordado con el Grupo 17 (PR #16 de `FRRe-DS/2026-17-TPI`) y **publicado**: `FRRe-DS/2026-TPI#5` se fusionó en `main` de la cátedra el 21/10. Copia en `contratos/m2_clientes/openapi.yml`.
