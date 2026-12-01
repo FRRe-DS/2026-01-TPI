@@ -51,10 +51,10 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 - **Direcciones en su propia colección; preferencias dentro del perfil:** las direcciones se paginan y editan de a una; las preferencias son 1 a 1.
 - **`main.py` dividido en `rutas/`** (un archivo por recurso): crece con cada etapa.
 - **Listado de direcciones: más nuevas primero** (el contrato no fija orden). Una dirección de otro cliente da 404.
-- **No tocamos el realm** (`keycloak/`): es de Matías; los pasos manuales están en el README.
+- **Realm de Keycloak preconfigurado (T06, PR #45, 1/12):** `keycloak/realm-config/ds-2026-realm.json` trae roles en mayúsculas, `cliente-demo` y `operador-demo` (`ds2026`), `m2-frontend` y registro con `CLIENTE` por defecto. Para aplicarlo hay que recrear Keycloak (`docker compose down -v` y `up -d` en `keycloak/`). Falta unificarlo con la copia de `infra/terraform/`.
 - **Trabajo por etapas en `desarrollo-m2`:** cada etapa se integra ahí y después pasa a `main` con un PR.
 
 ## Próximos pasos
 
-1. Completar T04 (historial/calificaciones del front), T06 y la idempotencia de etapa 5. T02 ya mergeada (#27).
+1. Hecho al 1/12: idempotencia de los POST (etapa 5, PR #49), T04 (front de historial y calificaciones, PR #46) y T06 (realm, PR #45), probados juntos en local con el M6 real. Falta pasar `desarrollo-m2` a `main` y hacer T07 (compose único) y T08 (demo, diagramas y presentación).
 2. Lucas: scopes/audiencia cuando el realm los emita, mantener contrato compartido, revisar PR y coordinar con M5/M9. Validar telemetría con el stack real antes de integrar.
