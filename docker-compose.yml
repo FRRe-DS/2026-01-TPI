@@ -1,12 +1,12 @@
 # Stack completo de M2 Clientes (Grupo 1) — T07
-# Levanta Keycloak (+ Postgres), MongoDB, M6 Viajes (+ Postgres), API de M2 y Front.
+# Levanta Keycloak (+ Postgres), MongoDB, Redis, M6 Viajes (+ Postgres), API de M2 y Front.
 #
 # Uso (desde la raíz del repo):
 #   docker compose up -d --build
 #
 # Para usar el M6 simulado (mocks/m6) en lugar del M6 real:
 #   $env:M6_URL_DOCKER = "http://m6-simulado:3000"
-#   docker compose --profile m6-simulado up -d --build postgres keycloak mongodb m6-simulado api front
+#   docker compose --profile m6-simulado up -d --build postgres keycloak mongodb redis m6-simulado api front
 
 services:
   # --- Identidad (Keycloak + su PostgreSQL) ---
@@ -76,6 +76,17 @@ services:
       timeout: 5s
       retries: 5
 
+  # --- Redis: caché del estado de cuenta (RNF-11). Opcional: si no está, la API usa solo MongoDB ---
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # --- M6 Viajes real (Grupo 12) + su PostgreSQL ---
   postgres-m6:
     image: postgres:16.15
@@ -129,6 +140,7 @@ services:
       JWKS_URL: http://keycloak:8080/realms/ds-2026-realm/protocol/openid-connect/certs
       CORS_ORIGINS: http://localhost:5173
       M6_URL: ${M6_URL_DOCKER:-http://m6-viajes:3006}
+      REDIS_URL: redis://redis:6379/0
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
       OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-m2-clientes-grupo-1}
@@ -136,6 +148,8 @@ services:
     depends_on:
       mongodb:
         condition: service_healthy
+      redis:
+        condition: service_started
       keycloak:
         condition: service_healthy
 
