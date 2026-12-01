@@ -1,0 +1,27 @@
+# Configuración de Codacy (SAST, calidad y cobertura) — TPI DevOps, requisito 3.
+# Las herramientas (Bandit, Semgrep, Prospector/Pylint, ESLint, Trivy) se activan en la UI de Codacy;
+# acá se define QUÉ se analiza, para que los hallazgos sean sobre código propio del módulo.
+# Los Quality Gates propuestos están en docs/implementacion-ci-calidad.md (sección 5).
+---
+exclude_paths:
+  # Pruebas: usan asserts, claves RSA generadas al vuelo y tokens de prueba → falsos positivos de Bandit/secrets
+  - "m2-clientes/tests/**"
+  # Entornos, cachés y artefactos generados
+  - "**/venv/**"
+  - "**/.venv/**"
+  - "**/__pycache__/**"
+  - "**/.pytest_cache/**"
+  - "**/htmlcov/**"
+  - "**/coverage*.xml"
+  - "**/test-results/**"
+  # Front: dependencias y build
+  - "**/node_modules/**"
+  - "frontend/dist/**"
+  - "**/package-lock.json"
+  # Configuración de terceros: el realm de Keycloak lo provee la cátedra / M1 (no es código del módulo)
+  - "keycloak/**"
+  # Contratos OpenAPI: son de la cátedra (FRRe-DS/2026-TPI), no se modifican desde este repo
+  - "contratos/**"
+  # Documentación
+  - "docs/**"
+  - "**/*.md"

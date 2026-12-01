@@ -1,0 +1,60 @@
+# Entorno controlado para las pruebas E2E (TPI DevOps, requisito 3).
+# Levanta la API real (la misma imagen que se publica) contra un MongoDB real y un M1 simulado
+# que solo publica el JWKS. No depende de ningún servicio externo ni de datos de producción.
+#
+#   python tests/e2e/preparar_claves.py
+#   docker compose -f docker-compose.test.yml up -d --build --wait
+#   E2E_BASE_URL=http://localhost:18000 python -m pytest tests/e2e -v     (PowerShell: $env:E2E_BASE_URL="...")
+#   docker compose -f docker-compose.test.yml down -v
+#
+# Puertos distintos a los de docker-compose.yml (18000, sin Mongo publicado) para poder tener
+# los dos entornos levantados a la vez.
+name: m2-clientes-e2e
+
+services:
+  mongodb:
+    image: mongo:7.0
+    # Base descartable: en memoria, se borra al bajar el entorno
+    tmpfs:
+      - /data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  # M1 simulado: sirve tests/e2e/.claves/jwks/jwks.json (solo la clave pública)
+  m1-jwks:
+    image: python:3.13-slim
+    command: ["python", "-m", "http.server", "8080", "--directory", "/jwks"]
+    volumes:
+      - ./tests/e2e/.claves/jwks:/jwks:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/jwks.json', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    image: m2-clientes-api:e2e
+    ports:
+      - "18000:8000"
+    environment:
+      MONGO_URL: mongodb://mongodb:27017
+      MONGO_DB: m2_clientes_e2e
+      JWKS_URL: http://m1-jwks:8080/jwks.json
+      # M6 no forma parte de este flujo: una URL que no responde hace que sus rutas den 503, como corresponde
+      M6_URL: http://m6-no-disponible:3000
+      CORS_ORIGINS: http://localhost:5173
+    # El HEALTHCHECK de la imagen chequea cada 30 s; acá se acorta para que "--wait" no demore
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      m1-jwks:
+        condition: service_healthy

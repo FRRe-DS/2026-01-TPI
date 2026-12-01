@@ -104,7 +104,7 @@ jobs:
           az containerapp update \
             --name m2-api \
             --resource-group "${{ steps.params.outputs.rg }}" \
-            --image "${{ env.API_IMAGE }}:${{ steps.params.outputs.tag }}" \
+            --image "${API_IMAGE,,}:${{ steps.params.outputs.tag }}" \
             $EXTRA_ARGS
 
       - name: Actualizar contenedor m2-front en Azure Container Apps
@@ -113,7 +113,7 @@ jobs:
           az containerapp update \
             --name m2-front \
             --resource-group "${{ steps.params.outputs.rg }}" \
-            --image "${{ env.FRONT_IMAGE }}:${{ steps.params.outputs.tag }}"
+            --image "${FRONT_IMAGE,,}:${{ steps.params.outputs.tag }}"
 
       - name: Verificar estado de salud (/health) de M2 API en Azure
         if: steps.creds.outputs.enabled == 'true' && steps.env_check.outputs.active == 'true'
