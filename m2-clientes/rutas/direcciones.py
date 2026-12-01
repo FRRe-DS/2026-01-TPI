@@ -4,11 +4,12 @@
 import uuid
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pymongo import DESCENDING
 
 import database
+import idempotencia
 from models import Direccion, DireccionCambios, DireccionNueva, TipoDireccion
 from rutas.comunes import IdempotencyKey, Page, Size, a_json, ahora, buscar_perfil_o_404, no_encontrado, paginar
 from security import CLIENTE, ESCRIBIR, LEER, OPERADOR, Usuario, requiere_roles, verificar_dueno
@@ -66,9 +67,16 @@ def crear_direccion(
     clienteId: UUID,
     datos: DireccionNueva,
     idempotency_key: IdempotencyKey,
+    request: Request,
     usuario: Usuario = Depends(requiere_roles(CLIENTE, scope=ESCRIBIR)),
 ):
+    """Registra una dirección. Un reintento con la misma Idempotency-Key no crea otra."""
     cliente_id = str(clienteId)
+    return idempotencia.ejecutar(usuario.sub, "crearDireccion", idempotency_key, request, datos,
+                                 lambda: _crear_direccion(cliente_id, datos, usuario))
+
+
+def _crear_direccion(cliente_id: str, datos: DireccionNueva, usuario: Usuario) -> JSONResponse:
     _preparar(cliente_id, usuario)
     doc = {
         "_id": str(uuid.uuid4()),

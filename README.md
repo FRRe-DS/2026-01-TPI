@@ -101,7 +101,7 @@ El servicio sigue la metodología **12-Factor App** (RNF-06). En la práctica si
 - [x] Imágenes Docker de la API y del front (`Dockerfile` en `m2-clientes/` y en `frontend/`): sin root, con healthcheck y etiquetas OCI. La API se puede levantar junto a MongoDB con `docker compose --profile api up -d` (RNF-04)
 - [x] Imágenes de la API y del front publicadas en GitHub Packages cuando el CI pasa en un push a `desarrollo-m2` o `main`: `ghcr.io/frre-ds/2026-01-tpi-api` y `ghcr.io/frre-ds/2026-01-tpi-front` (workflow `publicar.yml`, PR #20, #23 y #36, de Joaquín Bregant, de la materia DevOps) (RNF-04, RNF-17)
 - [x] Integración continua con GitHub Actions: pruebas de la API y build del front en cada push y en cada PR (RNF-17)
-- [x] Pruebas automáticas (RNF-07), 385 casos: de API, que verifican cada respuesta contra el contrato, y unitarias de la lógica propia (roles, scopes, paginación, fechas, modelos, vigencia de los bloqueos)
+- [x] Pruebas automáticas (RNF-07), 398 casos: de API, que verifican cada respuesta contra el contrato, y unitarias de la lógica propia (roles, scopes, paginación, fechas, modelos, vigencia de los bloqueos)
 - [x] Scopes del contrato acordados con el Grupo 17 (FRRe-DS/2026-TPI#18): cada operación pide rol y scope juntos, configurable con `EXIGIR_SCOPES` (apagado mientras los Keycloak no emitan los scopes); audiencia opcional (`JWT_AUDIENCE`); `503` si M1 no responde (RNF-12)
 - [x] **Etapa 2 del contrato:** direcciones frecuentes (listado paginado con filtro por tipo, alta, consulta, modificación y baja) y preferencias de vehículo, comunicación y accesibilidad (RF-2.2, RF-2.3)
 - [x] Front en React + Mantine con login de Keycloak para crear y editar el perfil, las direcciones y las preferencias
@@ -110,10 +110,10 @@ El servicio sigue la metodología **12-Factor App** (RNF-06). En la práctica si
 - [x] **Etapa 4, historial de viajes (T02):** el cliente ve sus viajes, pedidos a M6, con el tipo de vehículo, el estado y si ya los calificó (RF-2.4). Conector a M6 con timeout de 2 s, un reintento y `503` con `Retry-After` si M6 no responde o rechaza el pedido. Acepta el tipo de vehículo del contrato de la cátedra (`CAR`/`MOTORCYCLE`) y el que usan los M6 reales (`AUTO`/`MOTO`)
 - [x] Integración con el M6 real: la imagen del Grupo 12 (`ghcr.io/frre-ds/m6-viajes-g12`), la misma del despliegue, se levanta con MongoDB y valida nuestros tokens de Keycloak. Probado de punta a punta: historial y calificaciones (ver paso 9). El M6 simulado de `mocks/m6` (T01) queda como opción
 - [x] Panel del operador en el front: buscar un cliente, ver su estado de cuenta, bloquearlo y levantar bloqueos (T05)
+- [x] **Etapa 5, idempotencia:** en todos los `POST`, la misma `Idempotency-Key` con el mismo pedido devuelve la respuesta original sin crear nada de nuevo; con otro pedido, `422`. Las claves se guardan 24 h en MongoDB (RNF-09)
 
 **Pendiente**
 
-- [ ] Etapa 5: idempotencia real de los `POST` con `Idempotency-Key` (RNF-09)
 - [ ] Compose único para levantar todo con un comando (tarea T07) y, cuando esté, el realm común de Keycloak (RNF-04)
 - [ ] Caché del estado de cuenta con Redis y, si el consorcio acuerda eventos, RabbitMQ (TP2)
 
