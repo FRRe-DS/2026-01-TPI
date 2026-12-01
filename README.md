@@ -162,35 +162,19 @@ docker ps        # tienen que aparecer keycloak, postgres, mongodb, m6-viajes y 
 - `docker compose up -d` lee el `docker-compose.yml` de la carpeta, descarga las imágenes la primera vez y deja los contenedores corriendo en segundo plano (`-d`).
 - Keycloak tarda 30-60 segundos en arrancar. Se prueba en http://localhost:8080 (consola de administración: `admin` / `ds2026`).
 
-### 3. Configurar Keycloak (una sola vez, en tu Keycloak local)
+### 3. Configurar Keycloak (automático al importar el realm)
 
-Entrar a http://localhost:8080 → **Administration Console** (`admin` / `ds2026`) → elegir el realm **ds-2026-realm** arriba a la izquierda.
+Al levantar Keycloak (`http://localhost:8080` → **Administration Console**, `admin` / `ds2026`), el realm **`ds-2026-realm`** ya viene preconfigurado de forma automática desde `keycloak/realm-config/ds-2026-realm.json` (con los ajustes de **T06**):
 
-**a) Cliente para el front** — **Clients → Create client**. El asistente tiene 3 pantallas:
+* **a) Cliente para el front (`m2-frontend`):** configurado como cliente público (`OpenID Connect`, *Standard flow*, PKCE S256) con `http://localhost:5173/*` en *Valid redirect URIs* / *Valid post logout redirect URIs* y `http://localhost:5173` en *Web origins*. Se puede revisar en *Clients → m2-frontend → Settings → Access settings*.
 
-1. *General settings*: Client type `OpenID Connect`, Client ID **`m2-frontend`** → Next
-2. *Capability config*: **Client authentication: Off** (así es público, sin secreto) y solo **Standard flow** tildado → Next
-3. *Login settings*:
-   - Valid redirect URIs: `http://localhost:5173/*`
-   - Valid post logout redirect URIs: `http://localhost:5173/*`
-   - Web origins: `http://localhost:5173`
-   - **Save**
+* **b) Usuarios de prueba (`cliente-demo` y `operador-demo`):** creados con contraseña inicial `ds2026` (*Temporary: Off*) para desarrollo y sus roles asignados (`CLIENTE` y `OPERADOR`, respectivamente).
 
-Después se pueden revisar en *Clients → m2-frontend → Settings → Access settings*.
+* **b2) Roles del contrato y cuentas de servicio:** definidos en mayúsculas (`CLIENTE`, `CONDUCTOR`, `OPERADOR` y `SERVICIO`), con `CLIENTE` asignado a `cliente-demo`, `OPERADOR` asignado a `operador-demo` y los roles correspondientes (`OPERADOR` / `SERVICIO`) en la cuenta de servicio de `grupo-01`. Si se modifica un rol en caliente, hay que cerrar sesión y volver a entrar para obtener un token nuevo.
 
-**b) Contraseña del usuario de prueba** — **Users → cliente-demo → Credentials → Reset password**: poner una contraseña (por ejemplo `ds2026`), **Temporary: Off** → Save.
+* **c) Registro y duración de tokens:** registro de usuarios habilitado y *Access Token Lifespan* configurado en 1 hora (`3600` segundos) en *Realm settings → Tokens*.
 
-**b2) Roles del contrato** — la API compara los roles exactos, en mayúsculas, como dice el contrato. El realm trae `Cliente`, `Conductor` y `Operador`, que no sirven:
-
-1. **Realm roles → Create role**: crear `CLIENTE`, `CONDUCTOR`, `OPERADOR` y `SERVICIO` (uno por vez).
-2. **Users → cliente-demo → Role mapping → Assign role** → filtrar por *realm roles* → tildar `CLIENTE` → Assign.
-3. **Clients → grupo-01 → Service account roles → Assign role** → tildar `OPERADOR` → Assign (es la cuenta que se usa en el paso 6).
-
-Para que el token traiga el rol nuevo hay que cerrar sesión y volver a entrar.
-
-**c) (Opcional) Tokens más largos** — por defecto duran 5 minutos. *Realm settings → Tokens → Access Token Lifespan* = 1 hora → Save.
-
-> Estos cambios quedan en la base de Keycloak de cada uno. Si se borra con `docker compose down -v`, hay que repetirlos.
+> La configuración se importa automáticamente desde `keycloak/realm-config/ds-2026-realm.json` al inicializar el realm. Si ejecutás `docker compose down -v` y `docker compose up -d` dentro de `keycloak/`, Keycloak vuelve a cargar esta configuración desde cero. Los pasos detallados en la consola solo sirven como referencia o si trabajás contra otra instancia de Keycloak.
 
 ### 4. Correr la API de M2 (ventana de PowerShell 1)
 
