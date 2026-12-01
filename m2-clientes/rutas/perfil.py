@@ -3,11 +3,12 @@
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pymongo.errors import DuplicateKeyError
 
 import database
+import idempotencia
 from errores import ErrorDominio
 from models import Cliente, ClienteCambios, ClienteNuevo, EstadoCliente
 from rutas.bloqueos import estado_del_cliente
@@ -35,10 +36,18 @@ def a_cliente(doc: dict, estado: EstadoCliente) -> Cliente:
 def crear_cliente(
     datos: ClienteNuevo,
     idempotency_key: IdempotencyKey,
+    request: Request,
     usuario: Usuario = Depends(requiere_roles(CLIENTE, scope=ESCRIBIR)),
 ):
-    """Crea el perfil del cliente cuyo clienteId es el sub del token. Si ya existe, 409."""
-    # Por ahora la Idempotency-Key solo se exige: un segundo intento devuelve 409 (etapa 5).
+    """Crea el perfil del cliente cuyo clienteId es el sub del token.
+
+    Un reintento con la misma Idempotency-Key devuelve la respuesta original; con otra clave, 409.
+    """
+    return idempotencia.ejecutar(usuario.sub, "crearCliente", idempotency_key, request, datos,
+                                 lambda: _crear_cliente(datos, usuario))
+
+
+def _crear_cliente(datos: ClienteNuevo, usuario: Usuario) -> JSONResponse:
     momento = ahora()
     doc = {
         "_id": usuario.sub,

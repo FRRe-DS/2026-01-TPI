@@ -17,6 +17,11 @@ import database  # noqa: E402
 import security  # noqa: E402
 from main import app  # noqa: E402
 
+def pytest_configure(config):
+    # mongomock usa datetime.utcnow() para el índice TTL de idempotencia: el aviso es de la librería, no nuestro
+    config.addinivalue_line("filterwarnings", "ignore:datetime.datetime.utcnow:DeprecationWarning:mongomock")
+
+
 _CLAVE_PRIVADA = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 _CLAVE_PUBLICA = _CLAVE_PRIVADA.public_key()
 
@@ -29,6 +34,7 @@ def base_en_memoria(monkeypatch):
     monkeypatch.setattr(database, "coleccion_direcciones", lambda: db["direcciones"])
     monkeypatch.setattr(database, "coleccion_bloqueos", lambda: db["bloqueos"])
     monkeypatch.setattr(database, "coleccion_calificaciones", lambda: db["calificaciones"])
+    monkeypatch.setattr(database, "coleccion_idempotencia", lambda: db["idempotencia"])
     monkeypatch.setattr(database, "base_disponible", lambda: True)
     monkeypatch.setattr(security, "obtener_clave", lambda token: _CLAVE_PUBLICA)
     # Los mismos índices que en producción: sin el único de calificaciones, el 409 no se podría probar.

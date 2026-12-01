@@ -3,8 +3,7 @@
 # Los endpoints están en rutas/, un archivo por recurso del contrato.
 #
 # Cubierto: salud, perfil (etapa 1), direcciones y preferencias (etapa 2), estado de cuenta y bloqueos (etapa 3),
-# calificaciones (etapa 4, con M6 provisorio hasta T02).
-# Falta: historial (4), idempotencia (5).
+# calificaciones e historial con M6 (etapa 4) e idempotencia de los POST (etapa 5, idempotencia.py).
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI

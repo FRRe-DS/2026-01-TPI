@@ -14,6 +14,7 @@ from pymongo import DESCENDING
 from pymongo.errors import DuplicateKeyError
 
 import database
+import idempotencia
 from errores import ErrorDominio
 from integraciones import m6
 from models import Calificacion, CalificacionNueva
@@ -75,13 +76,22 @@ def calificar_conductor(
     request: Request,
     usuario: Usuario = Depends(requiere_roles(CLIENTE, scope=ESCRIBIR)),
 ):
-    # Por ahora la Idempotency-Key solo se exige (etapa 5): un reintento choca con el índice único y da 409.
+    """Califica al conductor de un viaje completado.
+
+    Un reintento con la misma Idempotency-Key devuelve la respuesta original; con otra clave, 409.
+    """
     cliente_id = str(clienteId)
+    autorizacion = request.headers.get("Authorization", "")
+    return idempotencia.ejecutar(usuario.sub, "calificarConductor", idempotency_key, request, datos,
+                                 lambda: _calificar(cliente_id, datos, usuario, autorizacion))
+
+
+def _calificar(cliente_id: str, datos: CalificacionNueva, usuario: Usuario, autorizacion: str) -> JSONResponse:
     _preparar(cliente_id, usuario)
     viaje_id = str(datos.viajeId)  # forma normal del UUID (minúsculas): así el índice único no se esquiva
 
     # Se le pregunta a M6 con el mismo token que llegó. Si M6 no responde, obtener_viaje lanza el 503.
-    viaje = m6.obtener_viaje(viaje_id, request.headers.get("Authorization", ""))
+    viaje = m6.obtener_viaje(viaje_id, autorizacion)
     # Inexistente o de otro cliente: 404 en los dos casos, para no revelar que el viaje de otro existe
     if viaje is None or viaje.get("clientId") != cliente_id:
         raise no_encontrado("El viaje no existe o no es tuyo.")

@@ -11,11 +11,12 @@ import uuid
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pymongo import DESCENDING
 
 import database
+import idempotencia
 from errores import ErrorDominio
 from models import Bloqueo, BloqueoNuevo, EstadoCliente, LevantamientoBloqueo
 from rutas.comunes import IdempotencyKey, Page, Size, a_json, ahora, buscar_perfil_o_404, no_encontrado, paginar
@@ -116,10 +117,16 @@ def crear_bloqueo(
     clienteId: UUID,
     datos: BloqueoNuevo,
     idempotency_key: IdempotencyKey,
+    request: Request,
     usuario: Usuario = Depends(requiere_roles(OPERADOR, scope=ESCRIBIR)),
 ):
-    # Por ahora la Idempotency-Key solo se exige: evitar el duplicado en un reintento queda para la etapa 5.
+    """Bloquea al cliente. Un reintento con la misma Idempotency-Key no crea otro bloqueo."""
     cliente_id = str(clienteId)
+    return idempotencia.ejecutar(usuario.sub, "crearBloqueo", idempotency_key, request, datos,
+                                 lambda: _crear_bloqueo(cliente_id, datos, usuario))
+
+
+def _crear_bloqueo(cliente_id: str, datos: BloqueoNuevo, usuario: Usuario) -> JSONResponse:
     buscar_perfil_o_404(cliente_id)
     momento = ahora()
     doc = {

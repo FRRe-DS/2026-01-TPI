@@ -14,8 +14,9 @@ Microservicio de **clientes** (módulo M2) de una plataforma distribuida de movi
 |---|---|
 | `contratos/m2_clientes/openapi.yml` | **Contrato común de M2**, copia del de la cátedra (`FRRe-DS/2026-TPI`): PR #5 y, con los scopes, PR #18 (aprobado por los dos grupos el 9/11). Es la fuente de verdad de rutas, campos, roles y códigos de error. |
 | `m2-clientes/main.py` | Arma la app: middleware, manejadores de errores y routers. |
-| `m2-clientes/rutas/` | Endpoints, un archivo por recurso del contrato (`salud`, `perfil`, `direcciones`, `preferencias`, `estado_cuenta`, `bloqueos`, `calificaciones`). `comunes.py` tiene `IdempotencyKey`, `Page`/`Size`, `paginar`, `buscar_perfil_o_404`, `a_json` y `ahora`. `bloqueos.py` tiene la regla de vigencia (`esta_vigente`, `filtro_vigentes`, `estado_del_cliente`). Hoy cubre las etapas 1 a 3 y las calificaciones de la 4. |
-| `m2-clientes/integraciones/m6.py` | Conector a M6. **Provisorio:** `obtener_viaje(viaje_id, autorizacion)` ya la usa `rutas/calificaciones.py`, pero responde `503` hasta que T02 implemente el pedido HTTP. Al completarla, no cambiar el nombre ni los parámetros. |
+| `m2-clientes/rutas/` | Endpoints, un archivo por recurso del contrato (`salud`, `perfil`, `direcciones`, `preferencias`, `estado_cuenta`, `bloqueos`, `calificaciones`, `historial`). `comunes.py` tiene `IdempotencyKey`, `Page`/`Size`, `paginar`, `buscar_perfil_o_404`, `a_json` y `ahora`. `bloqueos.py` tiene la regla de vigencia (`esta_vigente`, `filtro_vigentes`, `estado_del_cliente`). Cubre las etapas 1 a 5. |
+| `m2-clientes/idempotencia.py` | Idempotencia de los `POST` (etapa 5): `ejecutar(usuario, operacion, clave, request, datos, trabajo)` reserva la `Idempotency-Key`, hace el trabajo una sola vez y guarda la respuesta `201` para los reintentos. |
+| `m2-clientes/integraciones/m6.py` | Conector a M6 (T02): `obtener_viaje` y `listar_viajes`, con 2 s por intento, un reintento y `503` si M6 no responde o rechaza el pedido. Acepta `vehicleType` `CAR`/`MOTORCYCLE` y `AUTO`/`MOTO`. |
 | `m2-clientes/security.py` | Validación del token (JWKS de M1, audiencia opcional), lectura de roles y scopes, `requiere_roles(*roles, scope=...)` y `verificar_dueno`. |
 | `m2-clientes/errores.py` | Errores en formato `application/problem+json` y todos los manejadores de excepciones. |
 | `m2-clientes/middleware.py` | `X-Request-Id`, límite de 1 MiB (`413`) y `Content-Type` JSON (`415`). |
@@ -95,11 +96,11 @@ No hay linter ni formateador configurado. No agregues uno sin preguntar.
 - **Desde FastAPI 0.143, `include_router` envuelve las rutas** (`app.router.routes` ya no tiene `path_regex` ni `methods`). Para saber si una ruta existe, usá `ruta.matches(scope)`, como en `middleware.py` y en el `Allow` del 405 en `errores.py`.
 - **Una dirección se busca siempre por `_id` y `clienteId`:** la de otro cliente es `404` en esa ruta.
 - **Datos de otros módulos, solo por su API** (RNF-05): el historial y la validación de viajes salen de la API de M6, nunca de su base, y no se copian a la nuestra. Para hablar con otros módulos: 2 s por intento, un reintento solo en los GET, y si no hay respuesta, `503` con el `type` de dependencia. La espera máxima publicada en el contrato es 4,2 s; cambiarla es cambiar el contrato. M6 publicó su contrato en la cátedra (`contratos/m6_viajes/openapi.yml`); para probar sin M6 hay que usar un mock.
-- **Calificaciones:** el conductor sale de M6, no del cuerpo. Hay una sola por (cliente, viaje), garantizada en la base con índice único; un segundo intento da `409`.
+- **Calificaciones:** el conductor sale de M6, no del cuerpo. Hay una sola por (cliente, viaje), garantizada en la base con índice único; un segundo intento con otra `Idempotency-Key` da `409`.
 - **Bloqueos:** nunca se borran. Levantar uno es un `PATCH` con motivo, que registra quién y cuándo lo levantó; si ya no estaba vigente (levantado o vencido), `409`. `vigente` no se guarda: se calcula al leer (no levantado y sin pasar su `hasta`), con `esta_vigente` en Python y `filtro_vigentes` en MongoDB, que tienen que coincidir. El `estado` del cliente (`ACTIVO` o `BLOQUEADO`) sale de ahí, en el perfil y en el estado de cuenta.
 - **El contrato no tiene** baja del perfil, listado de clientes, `email` en M2 ni `usadoEn` en las direcciones. Las direcciones `RECIENTE` las carga el cliente, igual que las favoritas.
 - **Paginación:** `page` empieza en 0; `size` vale 20 por defecto y como máximo 100. La respuesta lleva `items`, `page`, `size`, `totalElementos` y `totalPaginas`.
-- **`Idempotency-Key`:** es obligatoria en los POST. Por ahora solo se exige: un reintento con la misma clave da `409`, no la respuesta original. La idempotencia real queda para la etapa 5.
+- **`Idempotency-Key`:** es obligatoria en los POST y todos pasan por `idempotencia.ejecutar`. Misma clave y mismo pedido (ruta y cuerpo): se devuelve la respuesta original sin repetir el efecto. Misma clave y otro pedido: `422` (`/errores/idempotency-key-reutilizada`). Otro pedido igual todavía en curso: `503` con `Retry-After`. Los errores no se guardan (un reintento vuelve a probar) y las claves duran 24 h (índice TTL). La clave es por usuario y operación: la misma clave de dos usuarios no choca. Un `POST` nuevo tiene que usarlo también.
 - **Git desde Linux sobre este repo:** los archivos están en CRLF y git los guarda en LF. Desde una shell Linux, usar siempre `git -c core.autocrlf=true ...`; si no, todo el repo aparece como modificado. Desde Windows no hace falta.
 
 ## Forma de trabajar
@@ -110,8 +111,8 @@ No hay linter ni formateador configurado. No agregues uno sin preguntar.
   1. perfil (hecha);
   2. direcciones y preferencias (hecha);
   3. estado de cuenta y bloqueos (hecha);
-  4. calificaciones e historial (M6);
-  5. idempotencia.
+  4. calificaciones e historial (M6) (hecha);
+  5. idempotencia (hecha).
 - **Planificá antes de tocar código** cuando el cambio afecta más de un archivo, toca el contrato o la integración con otros módulos, o cambia cómo se guardan los datos. Mostrá el plan y esperá el visto bueno.
 - **Cambios chicos y completos:** una operación del contrato a la vez, con sus pruebas y su parte en el front si corresponde. No mezcles refactors con funcionalidad nueva.
 - **Al terminar, explicá:**
