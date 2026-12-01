@@ -56,5 +56,5 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 
 ## Próximos pasos
 
-1. Hecho al 1/12: idempotencia de los POST (etapa 5, PR #49), T04 (front de historial y calificaciones, PR #46) y T06 (realm, PR #45), probados juntos en local con el M6 real. Falta pasar `desarrollo-m2` a `main` y hacer T07 (compose único) y T08 (demo, diagramas y presentación).
+1. Hecho al 1/12: idempotencia de los POST (etapa 5, PR #49), T04 (front de historial y calificaciones, PR #46) y T06 (realm, PR #45), probados juntos en local con el M6 real. T07 (compose único en la raíz, PR #52, Matías) mergeada el 1/12. Falta T08 (demo, diagramas y presentación).
 2. Lucas: scopes/audiencia cuando el realm los emita, mantener contrato compartido, revisar PR y coordinar con M5/M9. Validar telemetría con el stack real antes de integrar.

@@ -142,6 +142,8 @@ docker compose up -d --build
 docker compose ps        # esperar ~1 minuto a que aparezcan "healthy"
 ```
 
+> Si tenías levantados los composes de `keycloak/` y `m2-clientes/` (pasos 2 y 8), apagalos antes con `docker compose down` en cada carpeta: usan los mismos puertos. Este compose tiene sus propias bases, así que la primera vez Keycloak importa el realm de cero y MongoDB arranca vacío.
+
 - **Front:** <http://localhost:5173> (usuarios preconfigurados: `cliente-demo` y `operador-demo`, contraseña `ds2026`)
 - **API de M2 (Swagger):** <http://localhost:8000/docs>
 - **Keycloak:** <http://localhost:8080> (`admin` / `ds2026`)
