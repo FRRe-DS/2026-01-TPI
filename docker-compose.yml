@@ -1,0 +1,157 @@
+# Stack completo de M2 Clientes (Grupo 1) — T07
+# Levanta Keycloak (+ Postgres), MongoDB, M6 Viajes (+ Postgres), API de M2 y Front.
+#
+# Uso (desde la raíz del repo):
+#   docker compose up -d --build
+#
+# Para usar el M6 simulado (mocks/m6) en lugar del M6 real:
+#   $env:M6_URL_DOCKER = "http://m6-simulado:3000"
+#   docker compose --profile m6-simulado up -d --build postgres keycloak mongodb m6-simulado api front
+
+services:
+  # --- Identidad (Keycloak + su PostgreSQL) ---
+  postgres:
+    image: postgres:16.2
+    env_file:
+      - ./keycloak/.env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:23.0.6
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        export KC_DB_URL="jdbc:postgresql://postgres:5432/$$POSTGRES_DB"
+        export KC_DB_USERNAME="$$POSTGRES_USER"
+        export KC_DB_PASSWORD="$$POSTGRES_PASSWORD"
+        exec /opt/keycloak/bin/kc.sh start --import-realm
+    env_file:
+      - ./keycloak/.env
+    environment:
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_PORT: 8080
+      KC_HOSTNAME_STRICT_BACKCHANNEL: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+      KC_HEALTH_ENABLED: "true"
+      KC_DB: postgres
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./keycloak/realm-config:/opt/keycloak/data/import
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/bin/bash",
+          "-c",
+          "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  # --- Base de datos de M2 ---
+  mongodb:
+    image: mongo:7.0
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - m2_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- M6 Viajes real (Grupo 12) + su PostgreSQL ---
+  postgres-m6:
+    image: postgres:16.15
+    environment:
+      POSTGRES_USER: ${M6_POSTGRES_USER:-m6}
+      POSTGRES_PASSWORD: ${M6_POSTGRES_PASSWORD:-m6}
+      POSTGRES_DB: ${M6_POSTGRES_DB:-m6}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - m6_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  m6-viajes:
+    image: ghcr.io/frre-ds/m6-viajes-g12:sha-37db0f6
+    ports:
+      - "127.0.0.1:3006:3006"
+    environment:
+      PORT: "3006"
+      DATABASE_URL: postgresql://${M6_POSTGRES_USER:-m6}:${M6_POSTGRES_PASSWORD:-m6}@postgres-m6:5432/${M6_POSTGRES_DB:-m6}?schema=public
+      ENABLE_DEMO_AUTH: "true"
+      # El token trae iss=localhost:8080, pero las claves se bajan por la red interna de Docker
+      AUTH_ISSUER: http://localhost:8080/realms/ds-2026-realm
+      AUTH_JWKS_URI: http://keycloak:8080/realms/ds-2026-realm/protocol/openid-connect/certs
+    depends_on:
+      postgres-m6:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  # --- M6 simulado (T01, opcional) ---
+  m6-simulado:
+    profiles: ["m6-simulado"]
+    build: ./mocks/m6
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  # --- API de M2 Clientes ---
+  api:
+    build: ./m2-clientes
+    image: ghcr.io/frre-ds/2026-01-tpi-api:dev
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      MONGO_URL: mongodb://mongodb:27017
+      MONGO_DB: m2_clientes_db
+      JWKS_URL: http://keycloak:8080/realms/ds-2026-realm/protocol/openid-connect/certs
+      CORS_ORIGINS: http://localhost:5173
+      M6_URL: ${M6_URL_DOCKER:-http://m6-viajes:3006}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-m2-clientes-grupo-1}
+      OTEL_METRIC_EXPORT_INTERVAL: ${OTEL_METRIC_EXPORT_INTERVAL:-10000}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  # --- Front de M2 Clientes ---
+  front:
+    build: ./frontend
+    image: ghcr.io/frre-ds/2026-01-tpi-front:dev
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      api:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  m2_mongo_data:
+  m6_pg_data:
