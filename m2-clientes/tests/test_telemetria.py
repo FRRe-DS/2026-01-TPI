@@ -51,7 +51,7 @@ def test_tres_contadores_y_reintentos_reales(cliente_http, metricas, monkeypatch
     assert crear_perfil(cliente_http, sub).status_code == 201
     base = f"/api/v1/clientes/{sub}"
     encabezados = auth(["OPERADOR"], **{"Idempotency-Key": "prueba-bloqueo"})
-    # Hoy G1 vuelve a crear el bloqueo con la misma clave: se cuenta cada creación real.
+    # El reintento con la misma clave devuelve el bloqueo original: se cuenta una sola creación.
     for _ in range(2):
         assert cliente_http.post(f"{base}/bloqueos", json={"motivo": "Prueba"},
                                  headers=encabezados).status_code == 201
@@ -59,12 +59,13 @@ def test_tres_contadores_y_reintentos_reales(cliente_http, metricas, monkeypatch
     monkeypatch.setattr(m6, "obtener_viaje", lambda *args: {
         "clientId": sub, "driverId": str(uuid.uuid4()), "state": "COMPLETED",
     })
-    encabezados = auth(["CLIENTE"], sub, **{"Idempotency-Key": "prueba-calificacion"})
-    for esperado in (201, 409):
+    # Cada intento con su propia Idempotency-Key: con la misma, el segundo devolvería el 201 original
+    for clave, esperado in (("prueba-calificacion-1", 201), ("prueba-calificacion-2", 409)):
+        encabezados = auth(["CLIENTE"], sub, **{"Idempotency-Key": clave})
         assert cliente_http.post(f"{base}/calificaciones", json={"viajeId": viaje, "puntaje": 5},
                                  headers=encabezados).status_code == esperado
     assert valores(metricas) == {
-        ("m2_bloqueos_creados_total", "creado"): 2,
+        ("m2_bloqueos_creados_total", "creado"): 1,
         ("m2_estado_cuenta_consultas_total", "exitosa"): 1,
         ("m2_calificaciones_registradas_total", "creada"): 1,
         ("m2_calificaciones_registradas_total", "rechazada"): 1,
@@ -212,6 +213,7 @@ with patch.object(database, "coleccion_clientes", lambda: db.clientes), \
      patch.object(database, "coleccion_direcciones", lambda: db.direcciones), \
      patch.object(database, "coleccion_bloqueos", lambda: db.bloqueos), \
      patch.object(database, "coleccion_calificaciones", lambda: db.calificaciones), \
+     patch.object(database, "coleccion_idempotencia", lambda: db.idempotencia), \
      patch.object(security, "obtener_clave", lambda token: (security._jwks_client.fetch_data(), _CLAVE_PUBLICA)[1]):
     with TestClient(app, raise_server_exceptions=False) as cliente:
         creado = crear_perfil(cliente, sub)

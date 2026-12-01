@@ -49,7 +49,9 @@ def _huella_del_pedido(ruta: str, datos: BaseModel) -> str:
 def _respuesta_guardada(doc: dict) -> JSONResponse:
     guardada = doc["respuesta"]
     encabezados = {"Location": guardada["location"]} if guardada.get("location") else None
-    return JSONResponse(guardada["cuerpo"], status_code=guardada["status"], headers=encabezados)
+    respuesta = JSONResponse(guardada["cuerpo"], status_code=guardada["status"], headers=encabezados)
+    respuesta.es_repeticion = True  # para que la telemetría no la cuente como una creación nueva
+    return respuesta
 
 
 def _reservar(id_clave: str, huella: str) -> JSONResponse | None:
