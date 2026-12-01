@@ -7,6 +7,7 @@ import {
   AppShell, Alert, Badge, Button, Container, Group, Loader, Stack, Text, Title,
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
+import HistorialCard from './components/HistorialCard'
 
 import keycloak from './keycloak'
 import { esOperador, miClienteId, obtenerCliente, crearCliente, actualizarCliente } from './api'
@@ -130,6 +131,7 @@ export default function App() {
                   {/* Direcciones y preferencias necesitan que el perfil exista (si no, la API da 404) */}
                   {cliente && <DireccionesCard clienteId={cliente.clienteId} />}
                   {cliente && <PreferenciasCard clienteId={cliente.clienteId} />}
+                  {cliente && <HistorialCard clienteId={cliente.clienteId} />}
                 </Stack>
               )}
             </>
