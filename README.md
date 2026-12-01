@@ -111,10 +111,11 @@ El servicio sigue la metodología **12-Factor App** (RNF-06). En la práctica si
 - [x] Integración con el M6 real: la imagen del Grupo 12 (`ghcr.io/frre-ds/m6-viajes-g12`), la misma del despliegue, se levanta con MongoDB y valida nuestros tokens de Keycloak. Probado de punta a punta: historial y calificaciones (ver paso 9). El M6 simulado de `mocks/m6` (T01) queda como opción
 - [x] Panel del operador en el front: buscar un cliente, ver su estado de cuenta, bloquearlo y levantar bloqueos (T05)
 - [x] **Etapa 5, idempotencia:** en todos los `POST`, la misma `Idempotency-Key` con el mismo pedido devuelve la respuesta original sin crear nada de nuevo; con otro pedido, `422`. Las claves se guardan 24 h en MongoDB (RNF-09)
+- [x] Compose único en la raíz (`docker-compose.yml`) para levantar todo el stack con un comando y guía para otros grupos (`docs/usar-m2.md`) (T07, RNF-04)
 
 **Pendiente**
 
-- [ ] Compose único para levantar todo con un comando (tarea T07) y, cuando esté, el realm común de Keycloak (RNF-04)
+- [ ] Realm común de Keycloak, cuando esté (RNF-04)
 - [ ] Caché del estado de cuenta con Redis y, si el consorcio acuerda eventos, RabbitMQ (TP2)
 
 ---
@@ -130,6 +131,33 @@ flowchart LR
     API -->|"3. valida token"| KC
     API -->|"4. datos"| MONGO[("MongoDB<br/>localhost:27017")]
 ```
+
+### Levantar todo con un comando (Docker)
+
+Si ya tenés **Docker Desktop** corriendo, podés levantar el stack completo (Keycloak + Postgres, MongoDB, M6 real del Grupo 12 + Postgres, la API de M2 y el front) desde la raíz del repo sin instalar Python ni Node.js:
+
+```powershell
+cd C:\Proyectos\2026-01-TPI
+docker compose up -d --build
+docker compose ps        # esperar ~1 minuto a que aparezcan "healthy"
+```
+
+> Si tenías levantados los composes de `keycloak/` y `m2-clientes/` (pasos 2 y 8), apagalos antes con `docker compose down` en cada carpeta: usan los mismos puertos. Este compose tiene sus propias bases, así que la primera vez Keycloak importa el realm de cero y MongoDB arranca vacío.
+
+- **Front:** <http://localhost:5173> (usuarios preconfigurados: `cliente-demo` y `operador-demo`, contraseña `ds2026`)
+- **API de M2 (Swagger):** <http://localhost:8000/docs>
+- **Keycloak:** <http://localhost:8080> (`admin` / `ds2026`)
+- **M6 Viajes (panel de demo):** <http://localhost:3006/>
+
+Para apagar todo sin borrar los datos: `docker compose down` (evitá `-v` si querés conservar la base).  
+Para usar el **M6 simulado** de `mocks/m6` en lugar del M6 real:
+
+```powershell
+$env:M6_URL_DOCKER = "http://m6-simulado:3000"
+docker compose --profile m6-simulado up -d --build postgres keycloak mongodb m6-simulado api front
+```
+
+> Si sos de otro grupo y solo querés levantar nuestra API publicada en GHCR sin compilar nada, seguí [`docs/usar-m2.md`](docs/usar-m2.md).
 
 ### 1. Instalar (una sola vez)
 
