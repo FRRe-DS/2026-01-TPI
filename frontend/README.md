@@ -1,6 +1,6 @@
 # Front de M2 · Clientes
 
-Página web para que un cliente inicie sesión con Keycloak y cree, vea y edite su perfil, sus direcciones frecuentes y sus preferencias usando la API de M2, según el contrato común (contratos/m2_clientes/openapi.yml). También le permite consultar su historial de viajes y calificar a los conductores de viajes completados. Si un operador bloqueó su cuenta, la página le avisa por qué y hasta cuándo.
+Página web para que un cliente inicie sesión con Keycloak y cree, vea y edite su perfil, sus direcciones frecuentes y sus preferencias usando la API de M2, según el contrato común (`contratos/m2_clientes/openapi.yml`). También le permite consultar su historial de viajes y calificar a los conductores de viajes completados. Si un operador bloqueó su cuenta, la página le avisa por qué y hasta cuándo.
 
 Un usuario con rol `OPERADOR` ve un panel para buscar un cliente por id, ver su estado de cuenta, bloquearlo y levantar bloqueos.
 
@@ -57,5 +57,4 @@ frontend/
         ├── EstadoCuentaAviso.jsx # aviso de cuenta bloqueada, con los motivos
         ├── HistorialCard.jsx  # historial de viajes y modal para calificar al conductor
         └── PreferenciasCard.jsx # tarjeta de preferencias de viaje
-        
 ```
