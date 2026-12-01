@@ -17,7 +17,7 @@ Este es el **tablero** de lo que falta de M2 y quién lo hace. Cada tarea tiene 
 | [T05](T05-front-panel-operador.md) | Front: panel del operador (ver un cliente, bloquear y levantar) | Fácil-media | T06 (usuario operador) | Valentina | Mergeado | #32 |
 | [T06](T06-keycloak-usuarios-y-roles.md) | Keycloak listo para usar: roles, usuarios de prueba y cliente del front | Fácil | — | David | Mergeado | #45 |
 | [T07](T07-publicar-imagenes-y-compose.md) | Levantar todo con un comando (la publicación de la imagen de la API ya la hizo Joaquín, de DevOps, en el #20 y #23) | Media | T01 | Matías | Mergeado | #52 |
-| [T08](T08-datos-demo-y-presentacion.md) | Datos de demo, diagramas y armado de la presentación | Fácil | Todas (para la presentación) | _a definir_ | Pendiente | |
+| [T08](T08-datos-demo-y-presentacion.md) | Datos de demo, diagramas y armado de la presentación | Fácil | Todas (para la presentación) | Lucas | PR abierto | |
 | [L1](L1-scopes-e-idempotencia.md) | Scopes y audiencia (con el Grupo 17) e idempotencia (etapa 5) | Difícil | — | Lucas | Mergeado | #49 |
 | [L2](L1-scopes-e-idempotencia.md) | Revisar los PR, coordinar con otros grupos y pasar todo a `main` | — | Todas | Lucas | Pendiente | |
 

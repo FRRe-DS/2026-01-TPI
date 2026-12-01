@@ -72,7 +72,7 @@ Además, cada pedido que llega trae un **token de Keycloak** que dice quién es 
 | **Pydantic** | Definir cómo es un Cliente, una Dirección, etc. | Si alguien manda un teléfono mal escrito o le falta un campo, la API lo rechaza sola con un error claro, sin escribir validaciones a mano. |
 | **MongoDB** | Toda la información de M2: perfiles, direcciones, preferencias, bloqueos y calificaciones | Un documento JSON flexible se adapta bien a datos como las direcciones (un cliente puede tener 0 o 10) o las preferencias (listas de opciones). Usamos una sola base para todo el módulo. |
 | **Keycloak** | Login y roles (en desarrollo) | Hace de M1 (identidad) mientras el consorcio define cómo va a ser el M1 real (issue #9 del Grupo 17). Es una adaptación del que dio la cátedra en el TPI 2025, configurado en [keycloak/](keycloak/). No reinventamos la autenticación: solo validamos el token. |
-| **Redis** *(TP2, todavía no implementado)* | Caché y datos que vencen (RNF-11) | Guarda datos en memoria, mucho más rápido que la base, y se les puede poner vencimiento. En M2 serviría para el estado de cuenta, que M5 y M9 van a consultar en cada solicitud, y para recordar las `Idempotency-Key` por un tiempo. |
+| **Redis** | Caché y datos que vencen (RNF-11) | Guarda datos en memoria, mucho más rápido que la base, y se les puede poner vencimiento. En M2 es la caché del estado de cuenta, que M5 y M9 consultan en cada solicitud: dura 60 segundos y se borra al bloquear o levantar un bloqueo. Es opcional: si Redis no está, la API consulta MongoDB. |
 | **RabbitMQ** *(TP2, todavía no implementado)* | Mensajería asíncrona (RNF-10) | Un módulo deja un mensaje en una cola y sigue con lo suyo; el otro lo lee cuando puede, y si está caído el mensaje lo espera. Hoy el contrato de M2 no tiene eventos: se usa si el consorcio acuerda alguno. |
 | **GitHub Actions** | Integración continua (RNF-17) | En cada push y en cada PR corre las pruebas de la API y compila el front, sin instalar nada: si algo se rompe, el PR lo muestra antes de mergear. Está en [`.github/workflows/ci.yml`](.github/workflows/ci.yml). |
 | **Docker + docker-compose** | Levantar todo con un comando | Todos corremos exactamente las mismas versiones. Generamos imágenes versionadas (formato estándar OCI), así "en mi máquina anda" deja de ser excusa. |
@@ -112,11 +112,13 @@ El servicio sigue la metodología **12-Factor App** (RNF-06). En la práctica si
 - [x] Panel del operador en el front: buscar un cliente, ver su estado de cuenta, bloquearlo y levantar bloqueos (T05)
 - [x] **Etapa 5, idempotencia:** en todos los `POST`, la misma `Idempotency-Key` con el mismo pedido devuelve la respuesta original sin crear nada de nuevo; con otro pedido, `422`. Las claves se guardan 24 h en MongoDB (RNF-09)
 - [x] Compose único en la raíz (`docker-compose.yml`) para levantar todo el stack con un comando y guía para otros grupos (`docs/usar-m2.md`) (T07, RNF-04)
+- [x] Diagramas de arquitectura y de secuencia ([`docs/diagramas.md`](docs/diagramas.md)), script de datos de demo (`m2-clientes/scripts/cargar_demo.py`) y guion de la demo ([`docs/demo.md`](docs/demo.md)) (T08, RNF-20)
+- [x] Caché del estado de cuenta en Redis (RNF-11): vence a los 60 s, se invalida al bloquear o levantar un bloqueo y nunca dura más que un bloqueo con fecha de fin. Si Redis no responde, la API sigue contra MongoDB
 
 **Pendiente**
 
 - [ ] Realm común de Keycloak, cuando esté (RNF-04)
-- [ ] Caché del estado de cuenta con Redis y, si el consorcio acuerda eventos, RabbitMQ (TP2)
+- [ ] RabbitMQ, si el consorcio acuerda eventos (TP2)
 
 ---
 

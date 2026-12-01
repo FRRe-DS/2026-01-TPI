@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pymongo import DESCENDING
 
+import cache
 import database
 import idempotencia
 from errores import ErrorDominio
@@ -146,6 +147,7 @@ def _crear_bloqueo(cliente_id: str, datos: BloqueoNuevo, usuario: Usuario) -> JS
                                "La fecha `hasta` tiene que ser posterior al momento actual.")
         doc["hasta"] = hasta
     database.coleccion_bloqueos().insert_one(doc)
+    cache.invalidar(cache.clave_estado_cuenta(cliente_id))  # el estado de cuenta cambió
     return JSONResponse(a_json(a_bloqueo(doc, momento)), status_code=201,
                         headers={"Location": f"/api/v1/clientes/{cliente_id}/bloqueos/{doc['_id']}"})
 
@@ -175,4 +177,5 @@ def levantar_bloqueo(clienteId: UUID, bloqueoId: UUID, datos: LevantamientoBloqu
         detalle = ("El bloqueo ya fue levantado." if doc.get("levantadoEn")
                    else "El bloqueo ya venció: su fecha `hasta` pasó.")
         raise ErrorDominio(409, "/errores/bloqueo-no-vigente", "El bloqueo no está vigente", detalle)
+    cache.invalidar(cache.clave_estado_cuenta(cliente_id))  # el estado de cuenta cambió
     return a_json(a_bloqueo(_buscar_bloqueo_o_404(cliente_id, bloqueo_id), momento))
