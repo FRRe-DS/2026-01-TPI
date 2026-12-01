@@ -142,17 +142,17 @@ docker compose up -d --build
 docker compose ps        # esperar ~1 minuto a que aparezcan "healthy"
 ```
 
-- **Front:** http://localhost:5173 (usuarios preconfigurados: `cliente-demo` y `operador-demo`, contraseña `ds2026`)
-- **API de M2 (Swagger):** http://localhost:8000/docs
-- **Keycloak:** http://localhost:8080 (`admin` / `ds2026`)
-- **M6 Viajes (panel de demo):** http://localhost:3006/
+- **Front:** <http://localhost:5173> (usuarios preconfigurados: `cliente-demo` y `operador-demo`, contraseña `ds2026`)
+- **API de M2 (Swagger):** <http://localhost:8000/docs>
+- **Keycloak:** <http://localhost:8080> (`admin` / `ds2026`)
+- **M6 Viajes (panel de demo):** <http://localhost:3006/>
 
 Para apagar todo sin borrar los datos: `docker compose down` (evitá `-v` si querés conservar la base).  
 Para usar el **M6 simulado** de `mocks/m6` en lugar del M6 real:
 
 ```powershell
 $env:M6_URL_DOCKER = "http://m6-simulado:3000"
-docker compose --profile m6-simulado up -d --build
+docker compose --profile m6-simulado up -d --build postgres keycloak mongodb m6-simulado api front
 ```
 
 > Si sos de otro grupo y solo querés levantar nuestra API publicada en GHCR sin compilar nada, seguí [`docs/usar-m2.md`](docs/usar-m2.md).
