@@ -21,6 +21,7 @@ from errores import ErrorDominio
 from models import Bloqueo, BloqueoNuevo, EstadoCliente, LevantamientoBloqueo
 from rutas.comunes import IdempotencyKey, Page, Size, a_json, ahora, buscar_perfil_o_404, no_encontrado, paginar
 from security import ESCRIBIR, LEER, OPERADOR, Usuario, requiere_roles
+from telemetria import bloqueos_creados, medir_operacion
 
 router = APIRouter(prefix="/api/v1/clientes/{clienteId}/bloqueos", tags=["Estado de cuenta"])
 
@@ -113,6 +114,7 @@ def listar_bloqueos(
 
 
 @router.post("", operation_id="crearBloqueo", status_code=201)
+@medir_operacion(bloqueos_creados, "creado", "rechazado")
 def crear_bloqueo(
     clienteId: UUID,
     datos: BloqueoNuevo,

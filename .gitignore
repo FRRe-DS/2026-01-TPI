@@ -16,7 +16,13 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .coverage
+coverage.xml
+coverage-codacy.xml
+*.sarif
 htmlcov/
+test-results/
+# Claves descartables del E2E (las genera m2-clientes/tests/e2e/preparar_claves.py)
+.claves/
 
 # ---------- Node / front ----------
 node_modules/

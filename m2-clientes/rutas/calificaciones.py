@@ -20,6 +20,7 @@ from integraciones import m6
 from models import Calificacion, CalificacionNueva
 from rutas.comunes import IdempotencyKey, Page, Size, a_json, ahora, buscar_perfil_o_404, no_encontrado, paginar
 from security import CLIENTE, ESCRIBIR, LEER, OPERADOR, Usuario, requiere_roles, verificar_dueno
+from telemetria import calificaciones_registradas, medir_operacion
 
 router = APIRouter(prefix="/api/v1/clientes/{clienteId}/calificaciones", tags=["Calificaciones"])
 
@@ -69,6 +70,7 @@ def listar_calificaciones(
 
 
 @router.post("", operation_id="calificarConductor", status_code=201)
+@medir_operacion(calificaciones_registradas, "creada", "rechazada")
 def calificar_conductor(
     clienteId: UUID,
     datos: CalificacionNueva,
