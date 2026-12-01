@@ -48,6 +48,8 @@ sirven para correr todo en la computadora de cada uno; para cambiarlos, copiar `
 | `JWT_AUDIENCE`         | Audiencia esperada del token (`aud`; vacío = no se verifica). Con un realm que la emita: `m2-clientes`                                                        | vacío                                 |
 | `EXIGIR_SCOPES`        | Exigir el scope de cada operación, como dice el contrato. Activarlo solo con un Keycloak que emita `clientes:read`, `clientes:write` y `clientes.estado:read` | `false`                               |
 | `CORS_ORIGINS`         | Orígenes del front, separados por coma                                                                                                                        | `http://localhost:5173`               |
+| `REDIS_URL`            | Redis para la caché del estado de cuenta (RNF-11). Vacío = sin caché: todo va a MongoDB                                                                       | vacío                                 |
+| `CACHE_ESTADO_SEGUNDOS`| Cuánto dura en la caché el estado de cuenta (se invalida antes al bloquear o levantar)                                                                        | `60`                                  |
 
 ## Archivos
 

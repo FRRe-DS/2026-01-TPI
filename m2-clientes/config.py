@@ -44,6 +44,12 @@ CORS_ORIGINS = [
     if o.strip()
 ]
 
+# Caché en Redis (RNF-11), opcional. Vacío = caché apagada: todo se consulta en MongoDB.
+# Con Docker Compose se usa redis://redis:6379/0; corriendo con uvicorn, redis://localhost:6379/0.
+REDIS_URL = os.getenv("REDIS_URL", "").strip()
+# Cuánto dura en la caché el estado de cuenta de un cliente. Se invalida antes si cambia un bloqueo.
+CACHE_ESTADO_SEGUNDOS = int(os.getenv("CACHE_ESTADO_SEGUNDOS", "60"))
+
 # Límite del cuerpo de los pedidos: 1 MiB, como dice el contrato
 MAX_BODY_BYTES = 1024 * 1024
 
