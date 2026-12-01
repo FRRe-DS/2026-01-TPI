@@ -10,7 +10,7 @@ import database
 from errores import ErrorDominio
 
 # Idempotency-Key: obligatoria en los POST del contrato (1 a 255 caracteres).
-# Etapa 5: guardarla para devolver la respuesta original en un reintento.
+# Un reintento con la misma clave devuelve la respuesta original (ver idempotencia.py).
 IdempotencyKey = Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=255)]
 
 # Paginación del contrato: page desde 0; size 20 por defecto y 100 como máximo

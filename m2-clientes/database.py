@@ -10,6 +10,8 @@
 #   "vigente" no se guarda: se calcula al leer (no levantado y sin pasar su "hasta").
 # - calificaciones: una por cliente y viaje, con el conductorId que informó M6 (nunca el del cuerpo).
 #   El índice único (clienteId, viajeId) es el que impide calificar dos veces el mismo viaje.
+# - idempotencia: una por Idempotency-Key usada en un POST, con la respuesta original para los reintentos
+#   (ver idempotencia.py). Se borran solas a las 24 h (índice TTL).
 import logging
 
 from pymongo import ASCENDING, DESCENDING, MongoClient
@@ -38,6 +40,10 @@ def coleccion_calificaciones():
     return db["calificaciones"]
 
 
+def coleccion_idempotencia():
+    return db["idempotencia"]
+
+
 def asegurar_indices():
     """Crea los índices que usan las consultas. Se llama al arrancar la API; si Mongo no está, sigue igual."""
     try:
@@ -50,6 +56,8 @@ def asegurar_indices():
         coleccion_calificaciones().create_index([("clienteId", ASCENDING), ("viajeId", ASCENDING)], unique=True)
         # Listado de calificaciones de un cliente, más nuevas primero
         coleccion_calificaciones().create_index([("clienteId", ASCENDING), ("creadoEn", DESCENDING)])
+        # Las Idempotency-Key se guardan 24 h: MongoDB borra solo los documentos viejos (índice TTL)
+        coleccion_idempotencia().create_index("creadoEn", expireAfterSeconds=24 * 60 * 60)
     except Exception as exc:  # la API arranca igual; /health va a avisar que la base no responde
         log.warning("No se pudieron crear los índices de MongoDB: %s", exc)
 

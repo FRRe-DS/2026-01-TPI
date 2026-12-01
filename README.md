@@ -101,7 +101,7 @@ El servicio sigue la metodología **12-Factor App** (RNF-06). En la práctica si
 - [x] Imágenes Docker de la API y del front (`Dockerfile` en `m2-clientes/` y en `frontend/`): sin root, con healthcheck y etiquetas OCI. La API se puede levantar junto a MongoDB con `docker compose --profile api up -d` (RNF-04)
 - [x] Imágenes de la API y del front publicadas en GitHub Packages cuando el CI pasa en un push a `desarrollo-m2` o `main`: `ghcr.io/frre-ds/2026-01-tpi-api` y `ghcr.io/frre-ds/2026-01-tpi-front` (workflow `publicar.yml`, PR #20, #23 y #36, de Joaquín Bregant, de la materia DevOps) (RNF-04, RNF-17)
 - [x] Integración continua con GitHub Actions: pruebas de la API y build del front en cada push y en cada PR (RNF-17)
-- [x] Pruebas automáticas (RNF-07), 385 casos: de API, que verifican cada respuesta contra el contrato, y unitarias de la lógica propia (roles, scopes, paginación, fechas, modelos, vigencia de los bloqueos)
+- [x] Pruebas automáticas (RNF-07), 398 casos: de API, que verifican cada respuesta contra el contrato, y unitarias de la lógica propia (roles, scopes, paginación, fechas, modelos, vigencia de los bloqueos)
 - [x] Scopes del contrato acordados con el Grupo 17 (FRRe-DS/2026-TPI#18): cada operación pide rol y scope juntos, configurable con `EXIGIR_SCOPES` (apagado mientras los Keycloak no emitan los scopes); audiencia opcional (`JWT_AUDIENCE`); `503` si M1 no responde (RNF-12)
 - [x] **Etapa 2 del contrato:** direcciones frecuentes (listado paginado con filtro por tipo, alta, consulta, modificación y baja) y preferencias de vehículo, comunicación y accesibilidad (RF-2.2, RF-2.3)
 - [x] Front en React + Mantine con login de Keycloak para crear y editar el perfil, las direcciones y las preferencias
@@ -110,10 +110,10 @@ El servicio sigue la metodología **12-Factor App** (RNF-06). En la práctica si
 - [x] **Etapa 4, historial de viajes (T02):** el cliente ve sus viajes, pedidos a M6, con el tipo de vehículo, el estado y si ya los calificó (RF-2.4). Conector a M6 con timeout de 2 s, un reintento y `503` con `Retry-After` si M6 no responde o rechaza el pedido. Acepta el tipo de vehículo del contrato de la cátedra (`CAR`/`MOTORCYCLE`) y el que usan los M6 reales (`AUTO`/`MOTO`)
 - [x] Integración con el M6 real: la imagen del Grupo 12 (`ghcr.io/frre-ds/m6-viajes-g12`), la misma del despliegue, se levanta con MongoDB y valida nuestros tokens de Keycloak. Probado de punta a punta: historial y calificaciones (ver paso 9). El M6 simulado de `mocks/m6` (T01) queda como opción
 - [x] Panel del operador en el front: buscar un cliente, ver su estado de cuenta, bloquearlo y levantar bloqueos (T05)
+- [x] **Etapa 5, idempotencia:** en todos los `POST`, la misma `Idempotency-Key` con el mismo pedido devuelve la respuesta original sin crear nada de nuevo; con otro pedido, `422`. Las claves se guardan 24 h en MongoDB (RNF-09)
 
 **Pendiente**
 
-- [ ] Etapa 5: idempotencia real de los `POST` con `Idempotency-Key` (RNF-09)
 - [ ] Compose único para levantar todo con un comando (tarea T07) y, cuando esté, el realm común de Keycloak (RNF-04)
 - [ ] Caché del estado de cuenta con Redis y, si el consorcio acuerda eventos, RabbitMQ (TP2)
 
@@ -162,35 +162,19 @@ docker ps        # tienen que aparecer keycloak, postgres, mongodb, m6-viajes y 
 - `docker compose up -d` lee el `docker-compose.yml` de la carpeta, descarga las imágenes la primera vez y deja los contenedores corriendo en segundo plano (`-d`).
 - Keycloak tarda 30-60 segundos en arrancar. Se prueba en http://localhost:8080 (consola de administración: `admin` / `ds2026`).
 
-### 3. Configurar Keycloak (una sola vez, en tu Keycloak local)
+### 3. Configurar Keycloak (automático al importar el realm)
 
-Entrar a http://localhost:8080 → **Administration Console** (`admin` / `ds2026`) → elegir el realm **ds-2026-realm** arriba a la izquierda.
+Al levantar Keycloak (`http://localhost:8080` → **Administration Console**, `admin` / `ds2026`), el realm **`ds-2026-realm`** ya viene preconfigurado de forma automática desde `keycloak/realm-config/ds-2026-realm.json` (con los ajustes de **T06**):
 
-**a) Cliente para el front** — **Clients → Create client**. El asistente tiene 3 pantallas:
+* **a) Cliente para el front (`m2-frontend`):** configurado como cliente público (`OpenID Connect`, *Standard flow*, PKCE S256) con `http://localhost:5173/*` en *Valid redirect URIs* / *Valid post logout redirect URIs* y `http://localhost:5173` en *Web origins*. Se puede revisar en *Clients → m2-frontend → Settings → Access settings*.
 
-1. *General settings*: Client type `OpenID Connect`, Client ID **`m2-frontend`** → Next
-2. *Capability config*: **Client authentication: Off** (así es público, sin secreto) y solo **Standard flow** tildado → Next
-3. *Login settings*:
-   - Valid redirect URIs: `http://localhost:5173/*`
-   - Valid post logout redirect URIs: `http://localhost:5173/*`
-   - Web origins: `http://localhost:5173`
-   - **Save**
+* **b) Usuarios de prueba (`cliente-demo` y `operador-demo`):** creados con contraseña inicial `ds2026` (*Temporary: Off*) para desarrollo y sus roles asignados (`CLIENTE` y `OPERADOR`, respectivamente).
 
-Después se pueden revisar en *Clients → m2-frontend → Settings → Access settings*.
+* **b2) Roles del contrato y cuentas de servicio:** definidos en mayúsculas (`CLIENTE`, `CONDUCTOR`, `OPERADOR` y `SERVICIO`), con `CLIENTE` asignado a `cliente-demo`, `OPERADOR` asignado a `operador-demo` y los roles correspondientes (`OPERADOR` / `SERVICIO`) en la cuenta de servicio de `grupo-01`. Si se modifica un rol en caliente, hay que cerrar sesión y volver a entrar para obtener un token nuevo.
 
-**b) Contraseña del usuario de prueba** — **Users → cliente-demo → Credentials → Reset password**: poner una contraseña (por ejemplo `ds2026`), **Temporary: Off** → Save.
+* **c) Registro y duración de tokens:** registro de usuarios habilitado y *Access Token Lifespan* configurado en 1 hora (`3600` segundos) en *Realm settings → Tokens*.
 
-**b2) Roles del contrato** — la API compara los roles exactos, en mayúsculas, como dice el contrato. El realm trae `Cliente`, `Conductor` y `Operador`, que no sirven:
-
-1. **Realm roles → Create role**: crear `CLIENTE`, `CONDUCTOR`, `OPERADOR` y `SERVICIO` (uno por vez).
-2. **Users → cliente-demo → Role mapping → Assign role** → filtrar por *realm roles* → tildar `CLIENTE` → Assign.
-3. **Clients → grupo-01 → Service account roles → Assign role** → tildar `OPERADOR` → Assign (es la cuenta que se usa en el paso 6).
-
-Para que el token traiga el rol nuevo hay que cerrar sesión y volver a entrar.
-
-**c) (Opcional) Tokens más largos** — por defecto duran 5 minutos. *Realm settings → Tokens → Access Token Lifespan* = 1 hora → Save.
-
-> Estos cambios quedan en la base de Keycloak de cada uno. Si se borra con `docker compose down -v`, hay que repetirlos.
+> La configuración se importa automáticamente desde `keycloak/realm-config/ds-2026-realm.json` al inicializar el realm. Si ejecutás `docker compose down -v` y `docker compose up -d` dentro de `keycloak/`, Keycloak vuelve a cargar esta configuración desde cero. Los pasos detallados en la consola solo sirven como referencia o si trabajás contra otra instancia de Keycloak.
 
 ### 4. Correr la API de M2 (ventana de PowerShell 1)
 

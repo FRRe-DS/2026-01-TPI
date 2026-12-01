@@ -57,7 +57,9 @@ def medir_operacion(contador, exito, rechazo):
                 if 400 <= estado < 500:
                     contador.add(1, {"resultado": rechazo})
                 raise
-            contador.add(1, {"resultado": exito})
+            # Un reintento con la misma Idempotency-Key devuelve la respuesta guardada: no es una creación nueva
+            if not getattr(respuesta, "es_repeticion", False):
+                contador.add(1, {"resultado": exito})
             return respuesta
         return medida
     return decorar
