@@ -20,7 +20,9 @@ import config
 
 log = logging.getLogger("m2.database")
 
-cliente_mongo = MongoClient(config.MONGO_URL, serverSelectionTimeoutMS=config.MONGO_TIMEOUT_MS, tz_aware=True)
+cliente_mongo = MongoClient(
+    config.MONGO_URL, serverSelectionTimeoutMS=config.MONGO_TIMEOUT_MS, tz_aware=True
+)
 db = cliente_mongo[config.MONGO_DB]
 
 
@@ -48,17 +50,33 @@ def asegurar_indices():
     """Crea los índices que usan las consultas. Se llama al arrancar la API; si Mongo no está, sigue igual."""
     try:
         # Listado de direcciones de un cliente, más nuevas primero
-        coleccion_direcciones().create_index([("clienteId", ASCENDING), ("creadoEn", DESCENDING)])
+        coleccion_direcciones().create_index(
+            [("clienteId", ASCENDING), ("creadoEn", DESCENDING)]
+        )
         # Bloqueos de un cliente, más nuevos primero (listado y cálculo del estado)
-        coleccion_bloqueos().create_index([("clienteId", ASCENDING), ("creadoEn", DESCENDING)])
+        coleccion_bloqueos().create_index(
+            [("clienteId", ASCENDING), ("creadoEn", DESCENDING)]
+        )
         # Una calificación por cliente y viaje (RF-2.5). Lo controla la base y no un "if" en el código:
         # si llegan dos pedidos a la vez, los dos pasarían el if; el índice deja guardar solo uno (RNF-08)
-        coleccion_calificaciones().create_index([("clienteId", ASCENDING), ("viajeId", ASCENDING)], unique=True)
+        coleccion_calificaciones().create_index(
+            [("clienteId", ASCENDING), ("viajeId", ASCENDING)], unique=True
+        )
         # Listado de calificaciones de un cliente, más nuevas primero
-        coleccion_calificaciones().create_index([("clienteId", ASCENDING), ("creadoEn", DESCENDING)])
+        coleccion_calificaciones().create_index(
+            [("clienteId", ASCENDING), ("creadoEn", DESCENDING)]
+        )
+        # Búsqueda de eventos pendientes para publicar, más antiguos primero
+        coleccion_calificaciones().create_index(
+            [("evento.estado", ASCENDING), ("creadoEn", ASCENDING)]
+        )
         # Las Idempotency-Key se guardan 24 h: MongoDB borra solo los documentos viejos (índice TTL)
-        coleccion_idempotencia().create_index("creadoEn", expireAfterSeconds=24 * 60 * 60)
-    except Exception as exc:  # la API arranca igual; /health va a avisar que la base no responde
+        coleccion_idempotencia().create_index(
+            "creadoEn", expireAfterSeconds=24 * 60 * 60
+        )
+    except (
+        Exception
+    ) as exc:  # la API arranca igual; /health va a avisar que la base no responde
         log.warning("No se pudieron crear los índices de MongoDB: %s", exc)
 
 
