@@ -1,4 +1,4 @@
-# Tareas del equipo hasta la presentación (jueves 19/11)
+# Tareas del equipo hasta la presentación final (jueves 3/12)
 
 Este es el **tablero** de lo que falta de M2 y quién lo hace. Cada tarea tiene su guía en esta carpeta, escrita para alguien que recién empieza y que se va a ayudar con IA.
 
@@ -17,9 +17,11 @@ Este es el **tablero** de lo que falta de M2 y quién lo hace. Cada tarea tiene 
 | [T05](T05-front-panel-operador.md) | Front: panel del operador (ver un cliente, bloquear y levantar) | Fácil-media | T06 (usuario operador) | Valentina | Mergeado | #32 |
 | [T06](T06-keycloak-usuarios-y-roles.md) | Keycloak listo para usar: roles, usuarios de prueba y cliente del front | Fácil | — | David | Mergeado | #45 |
 | [T07](T07-publicar-imagenes-y-compose.md) | Levantar todo con un comando (la publicación de la imagen de la API ya la hizo Joaquín, de DevOps, en el #20 y #23) | Media | T01 | Matías | Mergeado | #52 |
-| [T08](T08-datos-demo-y-presentacion.md) | Datos de demo, diagramas y armado de la presentación | Fácil | Todas (para la presentación) | Lucas | PR abierto | |
+| [T08](T08-datos-demo-y-presentacion.md) | Datos de demo, diagramas y armado de la presentación | Fácil | Todas (para la presentación) | Lucas | Mergeado | #55 |
 | [L1](L1-scopes-e-idempotencia.md) | Scopes y audiencia (con el Grupo 17) e idempotencia (etapa 5) | Difícil | — | Lucas | Mergeado | #49 |
-| [L2](L1-scopes-e-idempotencia.md) | Revisar los PR, coordinar con otros grupos y pasar todo a `main` | — | Todas | Lucas | Pendiente | |
+| [L2](L1-scopes-e-idempotencia.md) | Revisar los PR, coordinar con otros grupos y pasar todo a `main` | — | Todas | Lucas | Mergeado | #56, #58 |
+| — | Caché del estado de cuenta en Redis (RNF-11) | Media | — | Lucas | Mergeado | #55 |
+| — | Eventos de calificaciones por RabbitMQ con outbox (RNF-10) | Difícil | T03 | Juan Manuel y Lucas | Mergeado | #57 |
 
 Estados posibles: **Pendiente** → **En curso** → **PR abierto** → **Mergeado**.
 
@@ -27,7 +29,7 @@ Si el equipo prefiere usar issues de GitHub para asignar las tareas (y que GitHu
 
 ## Calendario
 
-Las fechas son **tentativas** y se pueden ajustar según cómo avancemos. La única fija es la de la **presentación, el jueves 19/11**.
+Este fue el calendario del primer plan, para la demo del jueves 19/11. Después de esa demo se sumaron el compose único (T07), los datos de demo (T08), Redis y RabbitMQ, y la **presentación final del TP2 es el jueves 3/12**.
 
 | Fecha | Qué tiene que estar |
 |---|---|
