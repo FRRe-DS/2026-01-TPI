@@ -58,7 +58,7 @@ Todo se comunica por **REST**: alguien pregunta y el otro responde en el momento
 - **M5 (Despacho) y M9 (Reservas)** solo consultan el **estado de cuenta**, para saber si el cliente está habilitado antes de aceptar una solicitud o una reserva (RF-9.3). Usan un token con rol `SERVICIO`.
 - **M2 le pregunta a M6 (Viajes)** el historial del cliente y si un viaje terminó antes de aceptar una calificación. Nunca lee la base de M6 (RNF-05). Si M6 no contesta, M2 espera 2 segundos, reintenta una vez y, si sigue sin respuesta, devuelve `503`.
 
-Por ahora el contrato no tiene eventos asíncronos: si más adelante el consorcio acuerda alguno (por ejemplo, "terminó un viaje"), se agregan con RabbitMQ.
+Además, M2 publica un evento asíncrono por **RabbitMQ**: cada calificación registrada (`calificacion.registrada`) queda en la cola `m3.calificaciones` para que M3 actualice el puntaje promedio del conductor. Se publica con el patrón *transactional outbox* (ver [`m2-clientes/README.md`](m2-clientes/README.md#decisiones-de-los-eventos-rabbitmq-rnf-10)).
 
 Además, cada pedido que llega trae un **token de Keycloak** que dice quién es el usuario y qué rol tiene (`CLIENTE`, `CONDUCTOR`, `OPERADOR` o `SERVICIO`, escritos así, en mayúsculas, como dice el contrato). Así sabemos, por ejemplo, que solo un operador puede bloquear una cuenta.
 
@@ -73,7 +73,7 @@ Además, cada pedido que llega trae un **token de Keycloak** que dice quién es 
 | **MongoDB** | Toda la información de M2: perfiles, direcciones, preferencias, bloqueos y calificaciones | Un documento JSON flexible se adapta bien a datos como las direcciones (un cliente puede tener 0 o 10) o las preferencias (listas de opciones). Usamos una sola base para todo el módulo. |
 | **Keycloak** | Login y roles (en desarrollo) | Hace de M1 (identidad) mientras el consorcio define cómo va a ser el M1 real (issue #9 del Grupo 17). Es una adaptación del que dio la cátedra en el TPI 2025, configurado en [keycloak/](keycloak/). No reinventamos la autenticación: solo validamos el token. |
 | **Redis** | Caché y datos que vencen (RNF-11) | Guarda datos en memoria, mucho más rápido que la base, y se les puede poner vencimiento. En M2 es la caché del estado de cuenta, que M5 y M9 consultan en cada solicitud: dura 60 segundos y se borra al bloquear o levantar un bloqueo. Es opcional: si Redis no está, la API consulta MongoDB. |
-| **RabbitMQ** *(TP2, todavía no implementado)* | Mensajería asíncrona (RNF-10) | Un módulo deja un mensaje en una cola y sigue con lo suyo; el otro lo lee cuando puede, y si está caído el mensaje lo espera. Hoy el contrato de M2 no tiene eventos: se usa si el consorcio acuerda alguno. |
+| **RabbitMQ** | Mensajería asíncrona (RNF-10) | Un módulo deja un mensaje en una cola y sigue con lo suyo; el otro lo lee cuando puede, y si está caído el mensaje lo espera. En M2 avisa cada calificación registrada, para M3. Lo publica un proceso aparte (`m2-publicador`) a partir de un outbox en MongoDB: calificar nunca depende de RabbitMQ. |
 | **GitHub Actions** | Integración continua (RNF-17) | En cada push y en cada PR corre las pruebas de la API y compila el front, sin instalar nada: si algo se rompe, el PR lo muestra antes de mergear. Está en [`.github/workflows/ci.yml`](.github/workflows/ci.yml). |
 | **Docker + docker-compose** | Levantar todo con un comando | Todos corremos exactamente las mismas versiones. Generamos imágenes versionadas (formato estándar OCI), así "en mi máquina anda" deja de ser excusa. |
 
@@ -114,11 +114,12 @@ El servicio sigue la metodología **12-Factor App** (RNF-06). En la práctica si
 - [x] Compose único en la raíz (`docker-compose.yml`) para levantar todo el stack con un comando y guía para otros grupos (`docs/usar-m2.md`) (T07, RNF-04)
 - [x] Diagramas de arquitectura y de secuencia ([`docs/diagramas.md`](docs/diagramas.md)), script de datos de demo (`m2-clientes/scripts/cargar_demo.py`) y guion de la demo ([`docs/demo.md`](docs/demo.md)) (T08, RNF-20)
 - [x] Caché del estado de cuenta en Redis (RNF-11): vence a los 60 s, se invalida al bloquear o levantar un bloqueo y nunca dura más que un bloqueo con fecha de fin. Si Redis no responde, la API sigue contra MongoDB
+- [x] Eventos por RabbitMQ (RNF-10): cada calificación se publica como `calificacion.registrada` en el exchange `m2.eventos` (cola `m3.calificaciones`) con el patrón *transactional outbox*: el evento se guarda en el mismo documento que la calificación y lo publica el servicio `m2-publicador`. Si RabbitMQ no está, los eventos esperan y salen cuando vuelve
 
 **Pendiente**
 
 - [ ] Realm común de Keycloak, cuando esté (RNF-04)
-- [ ] RabbitMQ, si el consorcio acuerda eventos (TP2)
+- [ ] Que M3 consuma el evento `calificacion.registrada` (falta acordarlo con M3)
 
 ---
 

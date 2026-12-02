@@ -40,11 +40,11 @@ Usuarios (contraseña `ds2026` en los dos): `cliente-demo` y `operador-demo`.
 
 | # | Qué se muestra | Cómo | Qué decir | Quién |
 |---|---|---|---|---|
-| 1 | Todo se levanta con un comando | Terminal con `docker compose ps`: Keycloak, MongoDB, Redis, M6, API y front corriendo | Es el compose único de T07. Usa la misma imagen de M6 que el despliegue en Azure | |
+| 1 | Todo se levanta con un comando | Terminal con `docker compose ps`: Keycloak, MongoDB, Redis, RabbitMQ, M6, API, publicador y front corriendo | Es el compose único de T07. Usa la misma imagen de M6 que el despliegue en Azure | |
 | 2 | Login como cliente | En el front, **Ya tengo cuenta, ingresar** con `cliente-demo` | El login es de Keycloak (M1); M2 solo valida el token y el rol | |
 | 3 | Perfil, direcciones y preferencias | Mostrar el perfil, las 4 direcciones (Casa, Facultad, Trabajo, la reciente) y las preferencias. Editar algo, por ejemplo el teléfono | Etapas 1 y 2 del contrato | |
 | 4 | Historial de viajes | Tarjeta **Mis viajes**: un viaje completado y uno en curso | M2 le pide los viajes a M6 y les agrega si ya se calificaron | |
-| 5 | Calificar | **Calificar** en el viaje completado → estrellas y comentario → **Enviar**. El viaje pasa a "Ya calificaste" | M2 le pregunta a M6 si el viaje terminó, toma el conductor de M6 y la base garantiza una sola calificación por viaje | |
+| 5 | Calificar | **Calificar** en el viaje completado → estrellas y comentario → **Enviar**. El viaje pasa a "Ya calificaste" | M2 le pregunta a M6 si el viaje terminó, toma el conductor de M6 y la base garantiza una sola calificación por viaje. Opcional: mostrar en http://localhost:15672 (m2/m2) el mensaje en la cola `m3.calificaciones` (RabbitMQ con outbox) | |
 | 6 | Login como operador | En la otra ventana, `operador-demo` → **Panel del operador** | El mismo front muestra otra pantalla según el rol del token | |
 | 7 | Bloquear | Buscar `b55573fa-60ed-4a01-a218-8adcfa18384e` → ver el historial (el bloqueo viejo levantado) → **Bloquear cuenta** con un motivo | Los bloqueos nunca se borran; "vigente" se calcula en cada consulta | |
 | 8 | El cliente ve el aviso | Volver a la ventana del cliente y recargar: aparece el aviso de cuenta bloqueada con el motivo | Es lo mismo que consultan M5 y M9 antes de aceptar un viaje o una reserva. Se guarda en Redis 60 s y se borra al bloquear, por eso el cambio se ve al instante | |

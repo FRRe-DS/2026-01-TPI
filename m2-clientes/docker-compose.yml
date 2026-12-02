@@ -1,6 +1,6 @@
 # MongoDB de M2, el M6 real (Grupo 12) y, opcionalmente, la API en un contenedor.
-#   docker compose up -d                       → MongoDB + Redis + M6 (para correr la API con uvicorn, como siempre)
-#   docker compose --profile api up -d --build → además, la API en http://localhost:8000
+#   docker compose up -d                       → MongoDB + Redis + RabbitMQ + M6 (para correr la API con uvicorn, como siempre)
+#   docker compose --profile api up -d --build → además, la API en http://localhost:8000 y el publicador de eventos
 #   docker compose --profile m6-simulado up -d → el M6 simulado de mocks/m6 (opcional, ver README)
 services:
   mongodb:
@@ -25,6 +25,21 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # --- RabbitMQ: eventos de M2 (RNF-10). Consola en http://localhost:15672 (usuario m2, contraseña m2) ---
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: m2
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-m2}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
 
   # --- M6 Viajes: la imagen real del Grupo 12, la misma que se usa en el despliegue ---
   postgres-m6:
@@ -89,6 +104,26 @@ services:
       redis:
         condition: service_started
       m6-viajes:
+        condition: service_started
+
+  # --- Publicador de eventos (outbox → RabbitMQ). Misma imagen que la API, otro comando (ver eventos.py) ---
+  m2-publicador:
+    profiles: ["api"]
+    build: .  # la misma imagen que la API (Docker reutiliza lo ya construido)
+    image: ghcr.io/frre-ds/2026-01-tpi-api:dev
+    command: ["python", "publicador.py"]
+    healthcheck:
+      disable: true
+    environment:
+      MONGO_URL: mongodb://mongodb:27017
+      MONGO_DB: m2_clientes_db
+      RABBITMQ_URL: amqp://m2:${RABBITMQ_PASSWORD:-m2}@rabbitmq:5672/
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      api:
         condition: service_started
 
   # M6 simulado (T01): ya no se usa por defecto; queda para probar sin el M6 real
