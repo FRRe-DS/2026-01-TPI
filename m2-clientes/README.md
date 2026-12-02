@@ -50,6 +50,9 @@ sirven para correr todo en la computadora de cada uno; para cambiarlos, copiar `
 | `CORS_ORIGINS`         | Orígenes del front, separados por coma                                                                                                                        | `http://localhost:5173`               |
 | `REDIS_URL`            | Redis para la caché del estado de cuenta (RNF-11). Vacío = sin caché: todo va a MongoDB                                                                       | vacío                                 |
 | `CACHE_ESTADO_SEGUNDOS`| Cuánto dura en la caché el estado de cuenta (se invalida antes al bloquear o levantar)                                                                        | `60`                                  |
+| `RABBITMQ_URL`         | RabbitMQ para publicar los eventos (RNF-10). Lo usa solo `publicador.py`, no la API. Vacío = no se publican: quedan pendientes en MongoDB                     | vacío                                 |
+| `PUBLICADOR_INTERVALO_SEGUNDOS` | Cada cuánto busca eventos pendientes el publicador                                                                                                  | `2`                                   |
+| `PUBLICADOR_REINTENTO_SEGUNDOS` | Cuánto espera el publicador antes de reintentar si RabbitMQ o MongoDB no responden                                                                  | `5`                                   |
 
 ## Archivos
 
@@ -60,6 +63,8 @@ sirven para correr todo en la computadora de cada uno; para cambiarlos, copiar `
 | `rutas/salud.py`, `perfil.py`, `direcciones.py`, `preferencias.py`, `estado_cuenta.py`, `bloqueos.py`, `calificaciones.py` | Endpoints, un archivo por recurso del contrato. `bloqueos.py` tiene también la regla de vigencia que usan el perfil y el estado de cuenta            |
 | `integraciones/m6.py`                                                                                                      | Conector a M6 (Viajes): permite consultar viajes individuales y listar el historial mediante su API, con timeout y reintentos ante fallos.           |
 | `rutas/historial.py`                                                                                                       | Endpoint del historial de viajes del cliente (RF-2.4): consulta M6, transforma los datos al contrato de M2 y determina si cada viaje fue calificado. |
+| `eventos.py`                                                                                                               | Eventos por RabbitMQ con outbox: qué se guarda en la calificación, cómo es el mensaje y cómo se publican los pendientes                              |
+| `publicador.py`                                                                                                            | Proceso aparte que publica los eventos pendientes en RabbitMQ (servicio `m2-publicador` de los composes)                                            |
 | `models.py`                                                                                                                | Modelos del perfil con los nombres y las reglas del contrato                                                                                         |
 | `security.py`                                                                                                              | Validación del token y de los roles (`CLIENTE`, `OPERADOR`, `SERVICIO`)                                                                              |
 | `errores.py`                                                                                                               | Respuestas de error en formato `application/problem+json` (RFC 9457)                                                                                 |
@@ -69,7 +74,7 @@ sirven para correr todo en la computadora de cada uno; para cambiarlos, copiar `
 | `tests/`                                                                                                                   | Pruebas automáticas: de API (validan cada respuesta contra el contrato) y unitarias (`test_unitarias.py`, funciones sueltas sin HTTP)                |
 | `requirements.txt`                                                                                                         | Librerías de Python (usar Python 3.12 o 3.13)                                                                                                        |
 | `requirements-dev.txt`                                                                                                     | Librerías para las pruebas                                                                                                                           |
-| `docker-compose.yml`                                                                                                       | MongoDB local y, con `--profile api`, la API en un contenedor                                                                                        |
+| `docker-compose.yml`                                                                                                       | MongoDB, Redis, RabbitMQ y M6 locales y, con `--profile api`, la API y el publicador de eventos en contenedores                                      |
 | `Dockerfile`, `.dockerignore`                                                                                              | Imagen de la API: Python 3.13 slim, usuario sin privilegios, healthcheck contra `/health`. No copia el `.env` ni los tests                           |
 
 ## Decisiones de la etapa 1
@@ -129,6 +134,28 @@ sirven para correr todo en la computadora de cada uno; para cambiarlos, copiar `
   índice único.
 - **Listado: las más nuevas primero.** El contrato no fija el orden.
 - **`Idempotency-Key`:** se exige; un reintento choca con el índice único y da `409`. Se completa en la etapa 5.
+
+## Decisiones de los eventos (RabbitMQ, RNF-10)
+
+- **Un evento:** `calificacion.registrada`, para que M3 actualice el puntaje promedio del conductor (M3 lo guarda,
+  pero las calificaciones las registra M2). Se publica en el exchange `m2.eventos` (tipo *topic*, durable) y queda
+  en la cola durable `m3.calificaciones`, aunque M3 todavía no esté conectado.
+- **Transactional outbox dentro del mismo documento.** Al calificar, el documento de la calificación lleva también
+  `evento: {id, tipo, estado: "PENDIENTE"}`. Como es un solo documento, MongoDB guarda los dos juntos o ninguno: no
+  hace falta una transacción (el MongoDB de los composes no es un replica set y no las tiene). Guardar en MongoDB y
+  después publicar desde la API puede perder el evento si lo segundo falla.
+- **La API no se conecta a RabbitMQ.** Lo hace `publicador.py`, un proceso aparte con la misma imagen (servicio
+  `m2-publicador`): cada 2 s busca los `PENDIENTE` (índice `(evento.estado, creadoEn)`), los publica con
+  confirmación de RabbitMQ (*publisher confirms*), mensajes persistentes y `mandatory`, y recién entonces los marca
+  `PUBLICADO` con `publicadoEn`. Si RabbitMQ no responde, reintenta cada 5 s: los eventos esperan y calificar sigue
+  respondiendo `201`.
+- **Al menos una vez.** Si el publicador se corta entre publicar y marcar, el evento sale de nuevo. Cada mensaje
+  lleva `message_id` = `eventoId` para que el consumidor ignore los repetidos (RNF-09).
+- **Mensaje mínimo:** `eventoId`, `tipo`, `version`, `ocurridoEn` y `datos` (`calificacionId`, `viajeId`,
+  `conductorId`, `puntaje`). Sin el `clienteId` ni el comentario.
+- **Un reintento idempotente no genera otro evento:** devuelve la respuesta guardada sin volver a insertar.
+- **Para verlo:** con el compose levantado, entrar a http://localhost:15672 (usuario `m2`, contraseña `m2`),
+  calificar un viaje y mirar la cola `m3.calificaciones` → *Get messages*.
 
 ## Decisiones del historial de viajes (etapa 4, tarea T02)
 

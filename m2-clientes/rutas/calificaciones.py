@@ -14,6 +14,7 @@ from pymongo import DESCENDING
 from pymongo.errors import DuplicateKeyError
 
 import database
+import eventos
 import idempotencia
 from errores import ErrorDominio
 from integraciones import m6
@@ -108,6 +109,8 @@ def _calificar(cliente_id: str, datos: CalificacionNueva, usuario: Usuario, auto
         "conductorId": viaje["driverId"],  # de M6, nunca del cuerpo
         "puntaje": datos.puntaje,
         "creadoEn": ahora(),
+        # Outbox: el evento se guarda en el mismo documento y lo publica publicador.py (ver eventos.py)
+        "evento": eventos.evento_pendiente(),
     }
     if datos.comentario is not None:
         doc["comentario"] = datos.comentario

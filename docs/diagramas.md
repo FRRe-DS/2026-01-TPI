@@ -18,7 +18,11 @@ flowchart LR
         API["API<br/>FastAPI<br/>:8000"]
         MONGO[("MongoDB<br/>clientes, direcciones,<br/>bloqueos, calificaciones,<br/>idempotencia")]
         REDIS[("Redis<br/>caché del estado de cuenta<br/>(opcional)")]
+        PUB["Publicador<br/>de eventos"]
     end
+
+    RMQ[["RabbitMQ<br/>exchange m2.eventos"]]
+    M3["M3 · Conductores"]
 
     KC["Keycloak (M1)<br/>realm ds-2026-realm<br/>:8080"]
     M6["M6 · Viajes<br/>(imagen del Grupo 12)<br/>:3006"]
@@ -35,12 +39,16 @@ flowchart LR
     API -->|"historial y viaje terminado<br/>(timeout 2 s, 1 reintento)"| M6
     M5 -->|"estado de cuenta<br/>(rol SERVICIO)"| API
     M9 -->|"estado de cuenta<br/>(rol SERVICIO)"| API
+    PUB -->|"eventos pendientes<br/>(outbox)"| MONGO
+    PUB -->|"calificacion.registrada"| RMQ
+    RMQ -.->|"cola m3.calificaciones<br/>(falta acordar con M3)"| M3
 ```
 
 - **Front:** el cliente ve y edita su perfil, sus direcciones, sus preferencias y su historial, y califica viajes. El operador busca clientes, los bloquea y levanta bloqueos.
 - **API:** valida el token (firma, vencimiento, rol y scope) y aplica las reglas del contrato (`contratos/m2_clientes/openapi.yml`).
 - **MongoDB:** solo la usa M2. Los bloqueos y las calificaciones nunca se borran.
 - **Redis:** caché del estado de cuenta (RNF-11). Es opcional: si no está, la API consulta MongoDB.
+- **Publicador y RabbitMQ:** cada calificación se guarda con su evento pendiente (outbox); el publicador lo manda a RabbitMQ y lo marca publicado (RNF-10). La API no depende de RabbitMQ.
 - **M6:** se consulta para el historial y para saber si un viaje terminó antes de aceptar una calificación.
 - **M5 y M9:** antes de aceptar un viaje o una reserva preguntan si el cliente está habilitado.
 
@@ -91,6 +99,8 @@ sequenceDiagram
     participant A as API M2
     participant DB as MongoDB
     participant M6 as M6 Viajes
+    participant P as Publicador
+    participant R as RabbitMQ
 
     C->>F: Toca "Calificar" y elige las estrellas
     F->>A: POST /api/v1/clientes/{id}/calificaciones<br/>Idempotency-Key: uuid · {viajeId, puntaje, comentario}
@@ -113,7 +123,7 @@ sequenceDiagram
             A-->>F: 422
         else Viaje terminado
             M6-->>A: Viaje (state COMPLETED, driverId)
-            A->>DB: Inserta la calificación<br/>(índice único clienteId + viajeId)
+            A->>DB: Inserta la calificación con su evento PENDIENTE<br/>(un solo documento, índice único clienteId + viajeId)
             alt Ya estaba calificado
                 DB-->>A: Clave duplicada
                 A-->>F: 409
@@ -125,10 +135,17 @@ sequenceDiagram
             end
         end
     end
+
+    Note over P,R: Aparte, cada 2 s (la API no espera esto)
+    P->>DB: Busca eventos PENDIENTE
+    P->>R: Publica calificacion.registrada (m2.eventos)
+    R-->>P: Confirmación
+    P->>DB: Marca el evento PUBLICADO
 ```
 
 - El `conductorId` sale de M6, nunca del cuerpo del pedido.
 - El índice único de MongoDB es el que garantiza una calificación por viaje, aunque lleguen dos pedidos al mismo tiempo (RNF-08).
+- El evento para M3 se guarda en el mismo documento que la calificación (*transactional outbox*). Si RabbitMQ está caído, el evento espera `PENDIENTE` y sale cuando vuelve; calificar no se entera (RNF-10).
 
 ## 4. Secuencia: M9 pregunta si el cliente está habilitado
 

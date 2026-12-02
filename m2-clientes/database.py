@@ -56,6 +56,8 @@ def asegurar_indices():
         coleccion_calificaciones().create_index([("clienteId", ASCENDING), ("viajeId", ASCENDING)], unique=True)
         # Listado de calificaciones de un cliente, más nuevas primero
         coleccion_calificaciones().create_index([("clienteId", ASCENDING), ("creadoEn", DESCENDING)])
+        # Eventos pendientes de publicar en RabbitMQ (outbox), de los más viejos a los más nuevos
+        coleccion_calificaciones().create_index([("evento.estado", ASCENDING), ("creadoEn", ASCENDING)])
         # Las Idempotency-Key se guardan 24 h: MongoDB borra solo los documentos viejos (índice TTL)
         coleccion_idempotencia().create_index("creadoEn", expireAfterSeconds=24 * 60 * 60)
     except Exception as exc:  # la API arranca igual; /health va a avisar que la base no responde
