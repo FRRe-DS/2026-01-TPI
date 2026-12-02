@@ -137,7 +137,7 @@ flowchart LR
 
 ### Levantar todo con un comando (Docker)
 
-Si ya tenés **Docker Desktop** corriendo, podés levantar el stack completo (Keycloak + Postgres, MongoDB, M6 real del Grupo 12 + Postgres, la API de M2 y el front) desde la raíz del repo sin instalar Python ni Node.js:
+Si ya tenés **Docker Desktop** corriendo, podés levantar el stack completo (Keycloak + Postgres, MongoDB, Redis, RabbitMQ, M6 real del Grupo 12 + Postgres, la API de M2, el publicador de eventos y el front) desde la raíz del repo sin instalar Python ni Node.js:
 
 ```powershell
 cd C:\Proyectos\2026-01-TPI
@@ -151,13 +151,14 @@ docker compose ps        # esperar ~1 minuto a que aparezcan "healthy"
 - **API de M2 (Swagger):** <http://localhost:8000/docs>
 - **Keycloak:** <http://localhost:8080> (`admin` / `ds2026`)
 - **M6 Viajes (panel de demo):** <http://localhost:3006/>
+- **RabbitMQ (consola):** <http://localhost:15672> (`m2` / `m2`). Cada calificación aparece en la cola `m3.calificaciones` (Queues → `m3.calificaciones` → *Get messages*). Logs del publicador: `docker compose logs -f m2-publicador`
 
 Para apagar todo sin borrar los datos: `docker compose down` (evitá `-v` si querés conservar la base).  
 Para usar el **M6 simulado** de `mocks/m6` en lugar del M6 real:
 
 ```powershell
 $env:M6_URL_DOCKER = "http://m6-simulado:3000"
-docker compose --profile m6-simulado up -d --build postgres keycloak mongodb m6-simulado api front
+docker compose --profile m6-simulado up -d --build postgres keycloak mongodb redis rabbitmq m6-simulado api m2-publicador front
 ```
 
 > Si sos de otro grupo y solo querés levantar nuestra API publicada en GHCR sin compilar nada, seguí [`docs/usar-m2.md`](docs/usar-m2.md).
@@ -279,7 +280,7 @@ Las mismas pruebas, más el build del front, corren solas en GitHub en cada push
 En vez de uvicorn y `npm run dev`, se pueden correr como contenedores (Keycloak tiene que estar levantado, paso 2):
 
 ```powershell
-# API + MongoDB + M6 (http://localhost:8000/docs). Si ya corre uvicorn, cortalo antes: usan el mismo puerto
+# API + MongoDB + Redis + RabbitMQ + M6 + publicador de eventos (http://localhost:8000/docs). Si ya corre uvicorn, cortalo antes: usan el mismo puerto
 cd C:\Proyectos\2026-01-TPI\m2-clientes
 docker compose --profile api up -d --build
 
@@ -321,7 +322,7 @@ M2 usa el M6 real del Grupo 12 (paso 2). Para que un cliente tenga viajes en el 
 |---|---|
 | Docker: *"WSL is not installed"* | PowerShell como administrador → `wsl --install` → reiniciar |
 | `pip install` falla con *"Microsoft Visual C++ 14.0 is required"* | Estás en Python 3.14/3.15. Borrar `venv` (`Remove-Item -Recurse -Force venv`) y recrearlo con `py -3.13 -m venv venv` |
-| *"port is already allocated"* | Otro programa usa el puerto 8080, 27017, 8000 o 5173 |
+| *"port is already allocated"* | Otro programa usa el puerto 8080, 27017, 6379, 5672, 15672, 8000 o 5173 |
 | El front dice que no puede conectar con Keycloak | Keycloak no está corriendo o falta el cliente `m2-frontend` (paso 3a) |
 | El front no carga el perfil (error de red/CORS) | La API no está corriendo, o hay que reiniciar uvicorn después de actualizar el código |
 | Keycloak no muestra el realm `ds-2026-realm` | En `keycloak`: `docker compose down -v` y `docker compose up -d` (se pierde la configuración del paso 3) |

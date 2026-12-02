@@ -84,8 +84,8 @@ sirven para correr todo en la computadora de cada uno; para cambiarlos, copiar `
 - **Roles exactos, en mayúsculas.** Se leen de `realm_access.roles` (Keycloak) y de un claim `roles` en la raíz,
   por si el formato que se acuerde para M1 (issue #9 del Grupo 17) los pone ahí.
 - **`estado`:** desde la etapa 3 se calcula a partir de los bloqueos vigentes (ver abajo).
-- **`Idempotency-Key` se exige en el `POST`**, pero todavía no se guarda: un reintento con la misma clave
-  da `409` en vez de la respuesta original. Se completa en la etapa 5.
+- **`Idempotency-Key` se exige en el `POST`.** Desde la etapa 5, un reintento con la misma clave devuelve la
+  respuesta original (ver `idempotencia.py`); con otra clave, el perfil existente da `409`.
 - **Sin baja del perfil:** el contrato no la tiene (RF-2.1 pide crear, consultar y actualizar).
 
 ## Decisiones de la etapa 2
@@ -114,7 +114,7 @@ sirven para correr todo en la computadora de cada uno; para cambiarlos, copiar `
   La actualización es condicional, así que si dos operadores lo levantan a la vez, uno recibe `409`.
 - **Un bloqueo de otro cliente da `404`** para la ruta pedida, igual que las direcciones.
 - **`SERVICIO` solo entra al estado de cuenta.** Su `sub` nombra al módulo, así que no se aplica la regla de dueño.
-- **`Idempotency-Key` en `crearBloqueo`:** se exige, pero un reintento crea otro bloqueo. Se completa en la etapa 5.
+- **`Idempotency-Key` en `crearBloqueo`:** se exige. Desde la etapa 5, un reintento con la misma clave devuelve el bloqueo original en vez de crear otro.
 
 ## Decisiones de las calificaciones (etapa 4, tarea T03)
 
@@ -133,7 +133,7 @@ sirven para correr todo en la computadora de cada uno; para cambiarlos, copiar `
 - **`viajeId` en su forma normal** (UUID en minúsculas) antes de guardarlo: escribirlo en mayúsculas no esquiva el
   índice único.
 - **Listado: las más nuevas primero.** El contrato no fija el orden.
-- **`Idempotency-Key`:** se exige; un reintento choca con el índice único y da `409`. Se completa en la etapa 5.
+- **`Idempotency-Key`:** se exige. Un reintento con la misma clave devuelve la calificación original (etapa 5); con otra clave, el índice único da `409`.
 
 ## Decisiones de los eventos (RabbitMQ, RNF-10)
 

@@ -47,7 +47,7 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 - **Roles en `realm_access.roles` y en un claim `roles` en la raíz:** sirve con Keycloak y con lo que se acuerde en el #9.
 - **Bloqueos (etapa 3):** colección propia; `vigente` se calcula al leer (no levantado y sin pasar `hasta`); `estado` = `BLOQUEADO` si hay alguno vigente. Levantar uno ya levantado o vencido da 409 (lo eligió el usuario). El panel de operador en el front queda para cuando haya usuarios OPERADOR.
 - **`Idempotency-Key`** se exige pero no se guarda hasta la etapa 5.
-- **Una sola base: MongoDB** (confirmado por el usuario el 22/10). Se descartó MySQL; Redis y RabbitMQ quedan para el TP2.
+- **Una sola base: MongoDB** (confirmado por el usuario el 22/10). Se descartó MySQL. En el TP2 se sumaron Redis (caché del estado de cuenta, #55) y RabbitMQ (eventos de calificaciones con outbox, #57).
 - **Direcciones en su propia colección; preferencias dentro del perfil:** las direcciones se paginan y editan de a una; las preferencias son 1 a 1.
 - **`main.py` dividido en `rutas/`** (un archivo por recurso): crece con cada etapa.
 - **Listado de direcciones: más nuevas primero** (el contrato no fija orden). Una dirección de otro cliente da 404.
@@ -56,5 +56,5 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 
 ## Próximos pasos
 
-1. Hecho al 1/12: idempotencia de los POST (etapa 5, PR #49), T04 (front de historial y calificaciones, PR #46) y T06 (realm, PR #45), probados juntos en local con el M6 real. T07 (compose único en la raíz, PR #52, Matías) mergeada el 1/12. Falta T08 (demo, diagramas y presentación).
+1. Hecho al 2/12: idempotencia de los POST (etapa 5, PR #49), T04 (PR #46), T06 (PR #45), T07 (compose único, PR #52, Matías), T08 y caché Redis (PR #55) y eventos de calificaciones por RabbitMQ con outbox (PR #57, Juan Manuel y Lucas). Todo en `main` (PR #58). Presentación final: jueves 3/12. Pendiente fuera del alcance: que M3 consuma `m3.calificaciones` y unificar el realm con el de Terraform.
 2. Lucas: scopes/audiencia cuando el realm los emita, mantener contrato compartido, revisar PR y coordinar con M5/M9. Validar telemetría con el stack real antes de integrar.
