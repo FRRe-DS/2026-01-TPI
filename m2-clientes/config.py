@@ -71,3 +71,10 @@ if OTEL_EXPORTER_OTLP_ENDPOINT:
         raise ValueError("OTEL_EXPORTER_OTLP_ENDPOINT debe ser una URL HTTP(S) sin credenciales, query ni fragmento")
 OTEL_EXPORTER_OTLP_HEADERS = os.getenv("OTEL_EXPORTER_OTLP_HEADERS", "")
 OTEL_SERVICE_NAME = os.getenv("OTEL_SERVICE_NAME", "").strip() or "m2-clientes-grupo-1"
+
+# Eventos por RabbitMQ (RNF-10). Los publica publicador.py, no la API. Vacío = no se publican
+# (quedan pendientes en MongoDB hasta que haya RabbitMQ). En Docker: amqp://m2:<contraseña>@rabbitmq:5672/
+RABBITMQ_URL = os.getenv("RABBITMQ_URL", "").strip()
+# Cada cuánto busca eventos pendientes el publicador, y cuánto espera si RabbitMQ o MongoDB no responden
+PUBLICADOR_INTERVALO_SEGUNDOS = int(os.getenv("PUBLICADOR_INTERVALO_SEGUNDOS", "2"))
+PUBLICADOR_REINTENTO_SEGUNDOS = int(os.getenv("PUBLICADOR_REINTENTO_SEGUNDOS", "5"))

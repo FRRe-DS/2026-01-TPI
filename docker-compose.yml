@@ -1,12 +1,13 @@
 # Stack completo de M2 Clientes (Grupo 1) — T07
-# Levanta Keycloak (+ Postgres), MongoDB, Redis, M6 Viajes (+ Postgres), API de M2 y Front.
+# Levanta Keycloak (+ Postgres), MongoDB, Redis, RabbitMQ, M6 Viajes (+ Postgres), API de M2,
+# el publicador de eventos y Front.
 #
 # Uso (desde la raíz del repo):
 #   docker compose up -d --build
 #
 # Para usar el M6 simulado (mocks/m6) en lugar del M6 real:
 #   $env:M6_URL_DOCKER = "http://m6-simulado:3000"
-#   docker compose --profile m6-simulado up -d --build postgres keycloak mongodb redis m6-simulado api front
+#   docker compose --profile m6-simulado up -d --build postgres keycloak mongodb redis rabbitmq m6-simulado api m2-publicador front
 
 services:
   # --- Identidad (Keycloak + su PostgreSQL) ---
@@ -87,6 +88,21 @@ services:
       timeout: 5s
       retries: 5
 
+  # --- RabbitMQ: eventos de M2 (RNF-10). Consola en http://localhost:15672 (usuario m2, contraseña m2) ---
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: m2
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-m2}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
   # --- M6 Viajes real (Grupo 12) + su PostgreSQL ---
   postgres-m6:
     image: postgres:16.15
@@ -152,6 +168,25 @@ services:
         condition: service_started
       keycloak:
         condition: service_healthy
+
+  # --- Publicador de eventos (outbox → RabbitMQ). Misma imagen que la API, otro comando (ver eventos.py) ---
+  m2-publicador:
+    build: ./m2-clientes  # la misma imagen que la API (Docker reutiliza lo ya construido)
+    image: ghcr.io/frre-ds/2026-01-tpi-api:dev
+    command: ["python", "publicador.py"]
+    healthcheck:
+      disable: true
+    environment:
+      MONGO_URL: mongodb://mongodb:27017
+      MONGO_DB: m2_clientes_db
+      RABBITMQ_URL: amqp://m2:${RABBITMQ_PASSWORD:-m2}@rabbitmq:5672/
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      api:
+        condition: service_started
 
   # --- Front de M2 Clientes ---
   front:
